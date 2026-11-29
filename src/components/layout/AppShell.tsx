@@ -1,0 +1,129 @@
+import React, { useState } from 'react';
+import { NavLink, Link } from 'react-router-dom';
+import { Menu, Moon, Sun, X } from 'lucide-react';
+import { useAtlas } from '../../state/AtlasContext';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Anatomy Atlas' },
+  { to: '/plan', label: 'Nutrition & Split' },
+  { to: '/log', label: 'Daily Log' },
+  { to: '/physiology', label: 'Weekly Physiology' },
+  { to: '/physique', label: 'Physique Morph' },
+];
+
+export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { theme, toggleTheme, hasOnboarded } = useAtlas();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  return (
+    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      {/* Subtle 2.6% mineral paper grain overlay */}
+      <svg className="mineral-grain" aria-hidden="true">
+        <filter id="terra-mineral-grain">
+          <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
+        </filter>
+        <rect width="100%" height="100%" filter="url(#terra-mineral-grain)" />
+      </svg>
+
+      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-3.5 md:px-10">
+          <Link to="/" className="flex items-baseline gap-2.5">
+            <span className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+              Terra Atlas
+            </span>
+            <span className="font-mono-tabular hidden text-[11px] uppercase tracking-widest text-[var(--ink-muted)] sm:inline">
+              Anatomy & Physiology
+            </span>
+          </Link>
+
+          {/* Desktop Navigation */}
+          <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/'}
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[var(--bg-surface)] font-semibold text-[var(--accent-rust)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to="/onboarding"
+              className="hidden rounded-full border border-[var(--accent-rust)] bg-[var(--accent-rust)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)] sm:inline-flex"
+            >
+              {hasOnboarded ? 'Update Profile' : 'Personalize My Plan'}
+            </Link>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+              className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2 text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+            >
+              {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((o) => !o)}
+              aria-expanded={mobileMenuOpen}
+              aria-label="Toggle navigation menu"
+              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2 text-[var(--ink-primary)] md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Drawer Navigation */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-6 py-4 md:hidden"
+          >
+            <div className="flex flex-col gap-1.5">
+              {NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `rounded-lg px-3 py-2 text-sm font-medium ${
+                      isActive
+                        ? 'bg-[var(--bg-surface)] font-semibold text-[var(--accent-rust)]'
+                        : 'text-[var(--ink-secondary)]'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+              <Link
+                to="/onboarding"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mt-2 rounded-lg bg-[var(--accent-rust)] px-3 py-2 text-center text-sm font-semibold text-[var(--on-accent)]"
+              >
+                {hasOnboarded ? 'Update Profile & Gear' : 'Personalize My Plan'}
+              </Link>
+            </div>
+          </nav>
+        )}
+      </header>
+
+      <main className="mx-auto max-w-[1280px] px-6 py-8 md:px-10 md:py-10">
+        {children}
+      </main>
+    </div>
+  );
+};

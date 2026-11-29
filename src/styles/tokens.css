@@ -1,0 +1,59 @@
+/* Terra Atlas Design System — WCAG 2.1 Verified Earthy Tokens */
+:root,
+[data-theme="light"] {
+  --bg-canvas: #F4F1EA;
+  --bg-surface: #ECE7DC;
+  --bg-elevated: #FAF8F4;
+  --border-hairline: #D4CCC0;
+  --border-strong: #A99D8D;
+
+  --ink-primary: #1E1B18;
+  --ink-secondary: #524B42;
+  --ink-muted: #6B6257;
+
+  --accent-rust: #A83D1D;
+  --accent-rust-hover: #8A3015;
+  --on-accent: #FAF8F4;
+
+  --accent-green: #355E47;
+  --accent-green-soft: #DDE6DF;
+  --accent-wood: #7D5632;
+  --accent-ochre: #8E5A10;
+  --accent-ochre-soft: #F2E6CE;
+
+  --svg-silhouette: #DFD8CB;
+  --svg-muscle-rest: #C9BFA9;
+  --svg-muscle-stroke: #4A433B;
+  --svg-synergist: #557862;
+
+  --shadow-sheet: 0 12px 32px -12px rgba(30, 27, 24, 0.14);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #171512;
+  --bg-surface: #211E1A;
+  --bg-elevated: #2A2621;
+  --border-hairline: #3E3831;
+  --border-strong: #5D544A;
+
+  --ink-primary: #F2EDE4;
+  --ink-secondary: #BEB5A6;
+  --ink-muted: #9E9484;
+
+  --accent-rust: #E87652;
+  --accent-rust-hover: #F08C6C;
+  --on-accent: #171512;
+
+  --accent-green: #76A888;
+  --accent-green-soft: #243129;
+  --accent-wood: #B58453;
+  --accent-ochre: #DFA044;
+  --accent-ochre-soft: #352A18;
+
+  --svg-silhouette: #2D2823;
+  --svg-muscle-rest: #463F37;
+  --svg-muscle-stroke: #A69C8C;
+  --svg-synergist: #679678;
+
+  --shadow-sheet: 0 12px 32px -12px rgba(10, 9, 8, 0.45);
+}

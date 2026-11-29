@@ -1,0 +1,38 @@
+# IMPLEMENTATIONPROGRESS.md — Live Feature Status Tracker
+
+> **UPDATE RULE:** Update this file immediately whenever a task starts, finishes, hits a blocker, or is intentionally dropped.
+
+---
+
+## Traffic-Light Status Legend
+
+| Emoji | Status | Definition |
+| :---: | :--- | :--- |
+| 🟢 | **Done** | Fully implemented, verified against `SPEC.md` & `DESIGN.md`, tested on desktop + mobile and light + dark modes, zero known regressions. |
+| 🟡 | **In Progress** | Currently being designed, coded, or awaiting verification. |
+| 🔴 | **Pending** | Scoped and queued; work has not started yet. |
+| ⚫ | **Abandoned** | Intentionally removed, replaced, or deprioritized. |
+
+---
+
+## High-Level Phase Overview
+
+| Phase | Milestone | Status | Completion |
+| :--- | :--- | :---: | :---: |
+| **Phase 0** | Environment Setup, 5-File Framework, Pre-Flight Skills & `.agents/` Orchestration | 🟢 Done | 100% |
+| **Phase 1** | Spec Lock (`SPEC.md` v1.0 locked via Frontier Interview) & Spec Kit Init | 🟢 Done | 100% |
+| **Phase 2** | Vite + React + TS Scaffold & Earthy Design System (`DESIGN.md` Tokens, Fonts, Dark Mode) | 🟢 Done | 100% |
+| **Phase 3** | Interactive Male & Female Exploded-Anatomy Explorer + Bundled Free Exercise DB | 🟢 Done | 100% |
+| **Phase 4** | Progressive Onboarding + Pure Nutrition/Macro/Regional Meal & Training Split Engines | 🟢 Done | 100% |
+| **Phase 5** | Daily Training & Bio-Feedback Logger + Live Anatomy Recovery Heatmap | 🟢 Done | 100% |
+| **Phase 6** | Deterministic Weekly Physiology Digest ("What Is Changing Inside & Out") | 🟢 Done | 100% |
+| **Phase 7** | Animated Parametric Physique Projection Visualizer (Week 0 to Week 24 Morph) | 🟢 Done | 100% |
+| **Phase 8** | Unit Tests, Production Build, `impeccable detect` & Browser QA | 🟢 Done | 100% |
+
+---
+
+## Session Changelog
+
+* **2026-11-29 (Phase 0-1):** Installed `uv`, `specify-cli` (`--integration agy`), `grill-me`, `grilling`, `prototype`, `grill-with-docs`, `design-taste-frontend`, and `impeccable`; persisted 5 framework files and `.agents/` rules, agents, skills, and hooks.
+* **2026-11-29 (Phase 2-7):** Implemented pure domain core (`src/core/`), extracted dual-gender MIT SVG anatomy with remediated v3 gaps, ingested 876 `free-exercise-db` records with 1:1 slug mapping, and built all UI routes (`/` Atlas, `/onboarding`, `/plan`, `/log`, `/physiology`, `/physique`).
+* **2026-11-29 (Phase 8):** Verified 12/12 Vitest unit tests, `tsc --noEmit`, `vite build`, `npx impeccable detect src/` (exit code 0), and Browser QA across desktop (`1440px`) and mobile (`390px`) in Light & Dark modes with 0 console/page errors.

@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "command": "npx impeccable detect src/",
+        "description": "Run Impeccable deterministic anti-slop check on src/"
+      }
+    ]
+  }
+}
