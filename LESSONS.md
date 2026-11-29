@@ -72,4 +72,6 @@
 
 | ID | Date | Subsystem | Summary | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| — | — | — | *No runtime bugs logged yet. Append new entries starting at `L-007` as development begins.* | — |
+| `L-007` | `2026-11-30` | `Design/Theme` | `impeccable detect src/` flags `Plus Jakarta Sans` as `[overused-font]`; `DM Sans` passes exit code 0 alongside `Bricolage Grotesque` & `IBM Plex Mono`. | Active |
+| `L-008` | `2026-11-30` | `Anatomy SVG` | Duplicate `calves` part entries caused React key collisions (`vis-grp-calves`/`hit-grp-calves`); immobile hit-test paths at `(0,0)` diverge from muscles once exploded 2.5x-3x unless hit nodes track `(dx, dy)` while an immobile full-body hull owns expand stability. | Active |
+| `L-009` | `2026-11-30` | `Avatar Morph` | Sparse straight-line silhouettes with detached tube arms look robotic; use 7.7-head anatomical proportions, rounded deltoid-to-hand tapered arms, stature/BMI/BF% responsiveness, and mineral gradient shading under L-006 topology parity. | Active |

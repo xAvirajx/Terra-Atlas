@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
 import { Columns2, Eye, Pause, Play, RotateCcw } from 'lucide-react';
 import { useAtlas } from '../../state/AtlasContext';
 import {
@@ -7,6 +7,7 @@ import {
   getBaselineParams,
   projectPhysiqueParams,
 } from '../../core/physique/parametricRig';
+import { PhysiqueFigureSvg } from './PhysiqueFigureSvg';
 
 export const PhysiqueVisualizer: React.FC = () => {
   const { profile, logs, muscleStimulus } = useAtlas();
@@ -16,6 +17,15 @@ export const PhysiqueVisualizer: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [compareMode, setCompareMode] = useState<'ghost' | 'side_by_side'>('ghost');
 
+  const biometrics = useMemo(
+    () => ({
+      heightCm: profile.heightCm,
+      weightKg: profile.weightKg,
+      bodyFatPercent: profile.bodyFatPercent,
+    }),
+    [profile.heightCm, profile.weightKg, profile.bodyFatPercent],
+  );
+
   // Compute live adherence & upper/lower load bias from logged sessions
   const liveTelemetry = useMemo(() => {
     const recent = logs.slice(0, 14);
@@ -24,14 +34,22 @@ export const PhysiqueVisualizer: React.FC = () => {
         ? recent.reduce((sum, l) => sum + l.dietAdherencePct, 0) / recent.length
         : 85;
 
-    const upperIds = ['chest', 'lats', 'middle-back', 'front-deltoids', 'back-deltoids', 'biceps', 'triceps'] as const;
+    const upperIds = [
+      'chest',
+      'lats',
+      'middle-back',
+      'front-deltoids',
+      'back-deltoids',
+      'biceps',
+      'triceps',
+    ] as const;
     const lowerIds = ['quadriceps', 'hamstring', 'gluteal', 'abductors', 'calves'] as const;
 
     const upperSets = upperIds.reduce((s, id) => s + (muscleStimulus[id]?.weeklySets ?? 0), 0);
     const lowerSets = lowerIds.reduce((s, id) => s + (muscleStimulus[id]?.weeklySets ?? 0), 0);
 
-    const upperLoadBias = Math.min(0.18, upperSets * 0.004);
-    const lowerLoadBias = Math.min(0.18, lowerSets * 0.004);
+    const upperLoadBias = Math.min(0.2, upperSets * 0.004);
+    const lowerLoadBias = Math.min(0.2, lowerSets * 0.004);
 
     return { adherencePct, upperLoadBias, lowerLoadBias, upperSets, lowerSets };
   }, [logs, muscleStimulus]);
@@ -60,8 +78,8 @@ export const PhysiqueVisualizer: React.FC = () => {
   }, [isPlaying, prefersReducedMotion]);
 
   const baselineParams = useMemo(
-    () => getBaselineParams(profile.baselinePhysique),
-    [profile.baselinePhysique],
+    () => getBaselineParams(profile.baselinePhysique, biometrics),
+    [profile.baselinePhysique, biometrics],
   );
 
   const baselineRig = useMemo(
@@ -79,8 +97,9 @@ export const PhysiqueVisualizer: React.FC = () => {
         liveTelemetry.adherencePct,
         liveTelemetry.upperLoadBias,
         liveTelemetry.lowerLoadBias,
+        biometrics,
       ),
-    [profile.baselinePhysique, profile.goal, profile.modality, week, liveTelemetry],
+    [profile.baselinePhysique, profile.goal, profile.modality, week, liveTelemetry, biometrics],
   );
 
   const projectedRig = useMemo(
@@ -94,103 +113,35 @@ export const PhysiqueVisualizer: React.FC = () => {
     setIsPlaying((p) => !p);
   };
 
-  const renderFigureSvg = (rig: typeof projectedRig, showGhostOverlay: boolean, caption: string) => (
+  const renderFigureStage = (
+    rig: typeof projectedRig,
+    showGhostOverlay: boolean,
+    caption: string,
+  ) => (
     <div className="relative flex flex-col items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-6">
       <span className="font-mono-tabular mb-2 text-[11px] uppercase tracking-widest text-[var(--ink-muted)]">
         {caption}
       </span>
-      <svg
-        viewBox="0 0 320 480"
-        className="h-[360px] w-full max-w-[260px] md:h-[420px] md:max-w-[300px]"
-        role="img"
-        aria-label={`Parametric vector physique projection: ${caption}`}
-      >
-        {/* Optional Ghost Day-1 Contour Overlay */}
-        {showGhostOverlay && week > 0.2 && (
-          <g opacity={0.55} pointerEvents="none">
-            <path
-              d={baselineRig.silhouettePath}
-              fill="none"
-              stroke="var(--accent-wood)"
-              strokeWidth={1.6}
-              strokeDasharray="5 4"
-            />
-            <path
-              d={baselineRig.leftArmPath}
-              fill="none"
-              stroke="var(--accent-wood)"
-              strokeWidth={1.4}
-              strokeDasharray="5 4"
-            />
-            <path
-              d={baselineRig.rightArmPath}
-              fill="none"
-              stroke="var(--accent-wood)"
-              strokeWidth={1.4}
-              strokeDasharray="5 4"
-            />
-          </g>
-        )}
-
-        {/* Active Projected Rig with understated ambient breathing */}
-        <motion.g
-          style={{ transformOrigin: '160px 260px' }}
-          animate={
-            prefersReducedMotion
-              ? { scaleY: 1 }
-              : { scaleY: [1, 1.006, 1] }
-          }
-          transition={
-            prefersReducedMotion
-              ? { duration: 0.01 }
-              : { duration: 4.2, repeat: Infinity, ease: 'easeInOut' }
-          }
-        >
-          <path
-            d={rig.leftArmPath}
-            fill="var(--svg-silhouette)"
-            stroke="var(--svg-muscle-stroke)"
-            strokeWidth={2}
-          />
-          <path
-            d={rig.rightArmPath}
-            fill="var(--svg-silhouette)"
-            stroke="var(--svg-muscle-stroke)"
-            strokeWidth={2}
-          />
-          <path
-            d={rig.silhouettePath}
-            fill="var(--svg-silhouette)"
-            stroke="var(--svg-muscle-stroke)"
-            strokeWidth={2.2}
-          />
-          {/* Anatomical definition lines */}
-          <g opacity={rig.definitionOpacity}>
-            {rig.definitionPaths.map((d, idx) => (
-              <path
-                key={idx}
-                d={d}
-                fill="none"
-                stroke="var(--accent-rust)"
-                strokeWidth={1.4}
-                strokeLinecap="round"
-              />
-            ))}
-          </g>
-        </motion.g>
-      </svg>
+      <PhysiqueFigureSvg
+        rig={rig}
+        baselineRig={baselineRig}
+        showGhostOverlay={showGhostOverlay && week > 0.2}
+        animateBreathing
+        className="h-[380px] w-full max-w-[270px] md:h-[440px] md:max-w-[310px]"
+        ariaLabel={`Parametric vector physique projection: ${caption}`}
+      />
     </div>
   );
 
   return (
-    <div className="space-y-8">
+    <div data-tour-id="physique-stage" className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-6">
         <div>
           <h1 className="font-display text-3xl font-bold text-[var(--ink-primary)] md:text-4xl">
             Parametric Physique Projection
           </h1>
           <p className="mt-1.5 max-w-[66ch] text-sm text-[var(--ink-secondary)]">
-            Stylized vector morph calibrated from your Week 0 baseline ({profile.baselinePhysique.replace(/_/g, ' ')}), target goal ({profile.goal.replace(/_/g, ' ')}), and logged adherence ({Math.round(liveTelemetry.adherencePct)}%).
+            Sculptural vector morph calibrated from your height ({Math.round(profile.heightCm)} cm), weight ({Math.round(profile.weightKg)} kg), Week 0 baseline ({profile.baselinePhysique.replace(/_/g, ' ')}), goal ({profile.goal.replace(/_/g, ' ')}), and logged adherence ({Math.round(liveTelemetry.adherencePct)}%).
           </p>
         </div>
 
@@ -211,11 +162,11 @@ export const PhysiqueVisualizer: React.FC = () => {
         <div className="space-y-5 lg:col-span-8">
           {compareMode === 'side_by_side' ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              {renderFigureSvg(baselineRig, false, 'WEEK 0 · BASELINE')}
-              {renderFigureSvg(projectedRig, false, `WEEK ${Math.round(week)} · PROJECTED`)}
+              {renderFigureStage(baselineRig, false, 'WEEK 0 · BASELINE')}
+              {renderFigureStage(projectedRig, false, `WEEK ${Math.round(week)} · PROJECTED`)}
             </div>
           ) : (
-            renderFigureSvg(
+            renderFigureStage(
               projectedRig,
               true,
               week < 0.5
@@ -338,7 +289,7 @@ export const PhysiqueVisualizer: React.FC = () => {
               Illustrative Physiological Projection
             </strong>
             <p className="mt-1.5">
-              This vector figure is an illustrative geometric model reflecting target energy balance, training emphasis, and logged adherence. It is not a guaranteed clinical outcome or medical photograph.
+              This vector figure is an illustrative geometric model reflecting target energy balance, biometrics, training emphasis, and logged adherence. It is not a guaranteed clinical outcome or medical photograph.
             </p>
           </div>
         </aside>

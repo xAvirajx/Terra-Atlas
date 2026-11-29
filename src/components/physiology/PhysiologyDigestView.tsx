@@ -58,7 +58,7 @@ export const PhysiologyDigestView: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      <div className="border-b border-[var(--border-hairline)] pb-6">
+      <div data-tour-id="physiology-header" className="border-b border-[var(--border-hairline)] pb-6">
         <h1 className="font-display text-3xl font-bold text-[var(--ink-primary)] md:text-4xl">
           What Is Changing Inside & Out
         </h1>

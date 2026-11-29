@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Download, Plus, Trash2, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Award, Check, Download, Play, Plus, Trash2, Upload } from 'lucide-react';
 import { useAtlas } from '../../state/AtlasContext';
 import { filterExercisesForUser, getExerciseById } from '../../core/exercises/exerciseCatalog';
 import { formatWeight, parseWeightToKg } from '../../core/units/units';
 import { exportAtlasJson, importAtlasJson } from '../../core/storage/db';
+import { computeConsistencyAndMilestones } from '../../core/physiology/milestones';
 import type { DailyLogEntry, LoggedExerciseEntry } from '../../core/types/domain';
 import { MUSCLE_KNOWLEDGE } from '../../core/anatomy/muscleKnowledge';
 
@@ -60,6 +62,11 @@ export const DailyLogger: React.FC = () => {
   const compatibleExercises = useMemo(() => {
     return filterExercisesForUser(null, profile.modality, profile.equipment).slice(0, 120);
   }, [profile.modality, profile.equipment]);
+
+  const consistency = useMemo(
+    () => computeConsistencyAndMilestones(logs, todayIso),
+    [logs, todayIso],
+  );
 
   const handleDateChange = (nextDate: string) => {
     setDateIso(nextDate);
@@ -177,6 +184,13 @@ export const DailyLogger: React.FC = () => {
     .filter((m) => m.weeklySets > 0)
     .sort((a, b) => b.weeklySets - a.weeklySets);
 
+  const cellColor = (intensity: 0 | 1 | 2 | 3) => {
+    if (intensity === 3) return 'bg-[var(--accent-rust)] border-[var(--accent-rust)]';
+    if (intensity === 2) return 'bg-[var(--accent-green)] border-[var(--accent-green)]';
+    if (intensity === 1) return 'bg-[var(--accent-ochre)]/65 border-[var(--accent-ochre)]';
+    return 'bg-[var(--bg-surface)] border-[var(--border-hairline)]';
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-6">
@@ -190,6 +204,13 @@ export const DailyLogger: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/workout"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-rust)] px-3.5 py-2 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
+          >
+            <Play className="h-3.5 w-3.5" />
+            Live Session Runner
+          </Link>
           <button
             type="button"
             onClick={handleExport}
@@ -206,8 +227,75 @@ export const DailyLogger: React.FC = () => {
         </div>
       </div>
 
+      {/* 12-Week Consistency Heatmap & Milestone Stamps */}
+      <section className="grid gap-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
+              12-Week Consistency Grid
+            </h2>
+            <span className="font-mono-tabular text-xs text-[var(--ink-secondary)]">
+              {consistency.currentStreakDays}d active streak · {consistency.totalSessions} sessions ·{' '}
+              {consistency.totalVolumeKg.toLocaleString()} kg moved
+            </span>
+          </div>
+          <div
+            className="mt-3 grid grid-flow-col grid-rows-7 gap-1.5 overflow-x-auto pb-1"
+            role="img"
+            aria-label="12-week training consistency heatmap"
+          >
+            {consistency.cells.map((cell) => (
+              <div
+                key={cell.dateIso}
+                title={`${cell.dateIso}: ${cell.setsCount} sets${cell.hasCardio ? ' + cardio' : ''}`}
+                className={`h-3.5 w-3.5 rounded-[3px] border ${cellColor(cell.intensity)}`}
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex items-center gap-3 text-[11px] text-[var(--ink-muted)]">
+            <span>Less</span>
+            <span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]" />
+            <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[var(--accent-ochre)]/65" />
+            <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[var(--accent-green)]" />
+            <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[var(--accent-rust)]" />
+            <span>High Stimulus</span>
+          </div>
+        </div>
+
+        <div className="border-t border-[var(--border-hairline)] pt-4 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+          <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
+            Milestone Stamps
+          </h3>
+          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+            {consistency.milestones.map((ms) => (
+              <div
+                key={ms.id}
+                className={`rounded-lg border p-2.5 ${
+                  ms.earned
+                    ? 'border-[var(--accent-green)] bg-[var(--accent-green-soft)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] opacity-70'
+                }`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <Award
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      ms.earned ? 'text-[var(--accent-green)]' : 'text-[var(--ink-muted)]'
+                    }`}
+                  />
+                  <span className="text-xs font-semibold text-[var(--ink-primary)]">{ms.title}</span>
+                </div>
+                <span className="mt-0.5 block text-[11px] text-[var(--ink-secondary)]">
+                  {ms.subtitle}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <div className="grid gap-8 lg:grid-cols-12">
         <form
+          data-tour-id="daily-log-form"
           onSubmit={handleSaveLog}
           className="space-y-6 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 lg:col-span-8"
         >

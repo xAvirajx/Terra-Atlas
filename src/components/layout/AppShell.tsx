@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { NavLink, Link } from 'react-router-dom';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { HelpCircle, Menu, Moon, Settings2, Sun, X } from 'lucide-react';
 import { useAtlas } from '../../state/AtlasContext';
+import { SpotlightTour } from '../onboarding/SpotlightTour';
+import { ProfileSettingsDrawer } from './ProfileSettingsDrawer';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Anatomy Atlas' },
@@ -12,8 +14,10 @@ const NAV_ITEMS = [
 ];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { theme, toggleTheme, hasOnboarded } = useAtlas();
+  const { theme, toggleTheme, hasOnboarded, appMode, startTour } = useAtlas();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -24,6 +28,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </filter>
         <rect width="100%" height="100%" filter="url(#terra-mineral-grain)" />
       </svg>
+
+      {/* Slim Demo Mode Banner */}
+      {appMode === 'demo' && (
+        <div className="border-b border-[var(--border-hairline)] bg-[var(--accent-green-soft)] px-4 py-2 text-center text-xs text-[var(--ink-primary)]">
+          <span>Exploring with Demo Data · </span>
+          <button
+            type="button"
+            onClick={() => navigate('/onboarding')}
+            className="font-semibold text-[var(--accent-rust)] underline underline-offset-2 hover:text-[var(--accent-rust-hover)]"
+          >
+            Enter My Own Details
+          </button>
+        </div>
+      )}
 
       <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-3.5 md:px-10">
@@ -57,12 +75,34 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </nav>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                startTour(0);
+                navigate('/');
+              }}
+              aria-label="Open guided tour"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-[var(--accent-rust)]" />
+              <span className="hidden sm:inline">Guide</span>
+            </button>
+
             <Link
               to="/onboarding"
               className="hidden rounded-full border border-[var(--accent-rust)] bg-[var(--accent-rust)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)] sm:inline-flex"
             >
-              {hasOnboarded ? 'Update Profile' : 'Personalize My Plan'}
+              {hasOnboarded ? 'Update Profile' : 'Personalize Plan'}
             </Link>
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open profile and data backup settings"
+              className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2 text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+            >
+              <Settings2 className="h-4 w-4" />
+            </button>
 
             <button
               type="button"
@@ -124,6 +164,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <main className="mx-auto max-w-[1280px] px-6 py-8 md:px-10 md:py-10">
         {children}
       </main>
+
+      <SpotlightTour />
+      <ProfileSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

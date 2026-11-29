@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Expand, Layers, Minimize2, RotateCcw } from 'lucide-react';
+import { Activity, Compass, Expand, Minimize2, RotateCcw } from 'lucide-react';
 import anatomyData from '../../core/anatomy/anatomyData.generated.json';
 import { MUSCLE_KNOWLEDGE } from '../../core/anatomy/muscleKnowledge';
 import type {
@@ -39,7 +39,7 @@ interface AnatomyExplorerProps {
   selectedMuscle: InteractiveMuscleId | null;
   onSelectMuscle: (muscle: InteractiveMuscleId | null) => void;
   showHeatmap: boolean;
-  onToggleHeatmap: () => void;
+  onSetHeatmap: (show: boolean) => void;
   stimulusMap: Record<InteractiveMuscleId, MuscleStimulusSummary>;
 }
 
@@ -50,6 +50,16 @@ const SPRING_CONFIG = {
   mass: 0.9,
 };
 
+const HOVER_EXIT_HYSTERESIS_MS = 220;
+
+function formatRecency(hours: number | null): string {
+  if (hours === null) return 'Not trained in past 7 days';
+  if (hours < 24) return 'Trained within 24h (recovering)';
+  if (hours <= 48) return `${Math.round(hours)}h ago (rebuilding)`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago (ready to train)`;
+}
+
 export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
   sex,
   onSexChange,
@@ -58,7 +68,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
   selectedMuscle,
   onSelectMuscle,
   showHeatmap,
-  onToggleHeatmap,
+  onSetHeatmap,
   stimulusMap,
 }) => {
   const prefersReducedMotion = useReducedMotion();
@@ -81,27 +91,33 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
 
   const activeMuscleId = focusedMuscle ?? selectedMuscle;
   const activeBrief = activeMuscleId ? MUSCLE_KNOWLEDGE[activeMuscleId] : null;
+  const activeStimulus = activeMuscleId ? stimulusMap[activeMuscleId] : null;
+
   const synergistSet = useMemo(() => {
     return new Set<InteractiveMuscleId>(activeBrief?.synergists ?? []);
   }, [activeBrief]);
 
-  // Outer hover-intent zone with ~200ms exit hysteresis (L-001, L-003)
-  const handleStagePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse') return;
+  // Cancel collapse timer whenever mouse enters the immobile full-body envelope or any muscle hit target (L-001)
+  const cancelExitTimer = () => {
     if (exitTimerRef.current !== null) {
       window.clearTimeout(exitTimerRef.current);
       exitTimerRef.current = null;
     }
+  };
+
+  const handleFigurePointerEnter = (e: React.PointerEvent<SVGElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    cancelExitTimer();
     setHoveredExpanded(true);
   };
 
-  const handleStagePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleFigurePointerLeave = (e: React.PointerEvent<SVGElement>) => {
     if (e.pointerType !== 'mouse') return;
-    if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
+    cancelExitTimer();
     exitTimerRef.current = window.setTimeout(() => {
       setHoveredExpanded(false);
       setFocusedMuscle(null);
-    }, 200);
+    }, HOVER_EXIT_HYSTERESIS_MS);
   };
 
   const getMuscleFill = (id: string, isFocused: boolean, isSynergist: boolean) => {
@@ -118,6 +134,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
 
   const renderSidePaths = (
     part: AnatomyPartData,
+    partIdx: number,
     side: 'left' | 'right' | 'common',
     isHitLayer: boolean,
   ) => {
@@ -135,17 +152,24 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
     if (isHitLayer) {
       if (!isInteractive) return null;
       return (
-        <g
-          key={`hit-${part.id}-${side}`}
+        <motion.g
+          key={`hit-${part.id}-${partIdx}-${side}`}
           role="button"
           tabIndex={0}
           aria-label={`${MUSCLE_KNOWLEDGE[id]?.name ?? part.id} (${side})`}
           className="cursor-pointer focus:outline-none"
+          initial={false}
+          animate={{ x: targetX, y: targetY }}
+          transition={prefersReducedMotion ? { duration: 0.01 } : SPRING_CONFIG}
           onPointerEnter={(e) => {
-            if (e.pointerType === 'mouse') setFocusedMuscle(id);
+            if (e.pointerType !== 'mouse') return;
+            cancelExitTimer();
+            setHoveredExpanded(true);
+            setFocusedMuscle(id);
           }}
           onPointerLeave={(e) => {
-            if (e.pointerType === 'mouse') setFocusedMuscle((cur) => (cur === id ? null : cur));
+            if (e.pointerType !== 'mouse') return;
+            setFocusedMuscle((cur) => (cur === id ? null : cur));
           }}
           onFocus={() => setFocusedMuscle(id)}
           onBlur={() => setFocusedMuscle((cur) => (cur === id ? null : cur))}
@@ -166,10 +190,11 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
               d={d}
               fill="transparent"
               stroke="transparent"
-              strokeWidth={14}
+              strokeWidth={18}
+              strokeLinejoin="round"
             />
           ))}
-        </g>
+        </motion.g>
       );
     }
 
@@ -182,14 +207,14 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
 
     return (
       <motion.g
-        key={`vis-${part.id}-${side}`}
+        key={`vis-${part.id}-${partIdx}-${side}`}
         className="anatomy-muscle-node"
         initial={false}
         animate={{
           x: targetX,
           y: targetY,
           scale: isFocused ? 1.04 : 1,
-          opacity: isInteractive ? 1 : isExpanded ? 0.35 : 0.85,
+          opacity: isInteractive ? 1 : isExpanded ? 0.34 : 0.85,
         }}
         transition={prefersReducedMotion ? { duration: 0.01 } : SPRING_CONFIG}
       >
@@ -209,9 +234,43 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Minimal Segmented Control Bar */}
+    <div className="flex flex-col gap-4">
+      {/* Mode Segmented Toggle: Explore Atlas | Recovery Heatmap */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3">
+        <div
+          data-tour-id="atlas-mode-toggle"
+          role="group"
+          aria-label="Atlas visualization mode"
+          className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+        >
+          <button
+            type="button"
+            aria-pressed={!showHeatmap}
+            onClick={() => onSetHeatmap(false)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              !showHeatmap
+                ? 'bg-[var(--ink-primary)] text-[var(--bg-elevated)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            <Compass className="h-3.5 w-3.5" />
+            Explore Atlas
+          </button>
+          <button
+            type="button"
+            aria-pressed={showHeatmap}
+            onClick={() => onSetHeatmap(true)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              showHeatmap
+                ? 'bg-[var(--accent-green)] text-[var(--on-accent)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5" />
+            Recovery Heatmap
+          </button>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           {/* Male / Female */}
           <div
@@ -224,7 +283,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
                 key={option}
                 type="button"
                 onClick={() => onSexChange(option)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
                   sex === option
                     ? 'bg-[var(--accent-rust)] text-[var(--on-accent)]'
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -244,7 +303,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
             <button
               type="button"
               onClick={() => onViewChange('anterior')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 view === 'anterior'
                   ? 'bg-[var(--ink-primary)] text-[var(--bg-elevated)]'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -255,7 +314,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
             <button
               type="button"
               onClick={() => onViewChange('posterior')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 view === 'posterior'
                   ? 'bg-[var(--ink-primary)] text-[var(--bg-elevated)]'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -265,10 +324,8 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
               Back
             </button>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Touch & Accessibility Separate / Assemble Toggle (L-003) */}
+          {/* Prominent Touch & Desktop Lock Separate / Assemble Toggle (L-003) */}
           <button
             type="button"
             aria-pressed={manualExpanded}
@@ -276,35 +333,19 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
             className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               manualExpanded
                 ? 'border-[var(--accent-rust)] bg-[var(--accent-rust)] text-[var(--on-accent)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
+                : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--accent-rust)]'
             }`}
           >
             {manualExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Expand className="h-3.5 w-3.5" />}
             {manualExpanded ? 'Assemble Muscles' : 'Separate Muscles'}
           </button>
-
-          {/* Live Recovery Heatmap Toggle */}
-          <button
-            type="button"
-            aria-pressed={showHeatmap}
-            onClick={onToggleHeatmap}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              showHeatmap
-                ? 'border-[var(--accent-green)] bg-[var(--accent-green-soft)] text-[var(--accent-green)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            Recovery Heatmap
-          </button>
         </div>
       </div>
 
-      {/* Botanical / Anatomical Stage */}
+      {/* Anatomical Stage */}
       <div
-        onPointerEnter={handleStagePointerEnter}
-        onPointerLeave={handleStagePointerLeave}
-        className="relative flex min-h-[540px] flex-col items-center justify-center overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-8 md:min-h-[640px]"
+        data-tour-id="atlas-stage"
+        className="relative flex min-h-[540px] flex-col items-center justify-center overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-8 md:min-h-[640px]"
       >
         {/* Subtle Plate Measurement Corner Marks */}
         <span className="font-mono-tabular pointer-events-none absolute left-4 top-4 text-[11px] uppercase tracking-widest text-[var(--ink-muted)]">
@@ -314,37 +355,68 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
           {isExpanded ? 'EXPLODED STATE' : 'COHESIVE REST'}
         </span>
 
-        {/* Unobtrusive Anatomical Callout */}
+        {/* Crisp Non-Overlapping Micro-Label / Specimen Callout */}
         <div className="pointer-events-none absolute bottom-4 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-2 sm:bottom-5 sm:left-5 sm:right-auto">
           {activeBrief ? (
-            <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5">
-              <div className="flex items-baseline gap-2.5">
+            <div className="max-w-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 shadow-sm">
+              <div className="flex flex-wrap items-baseline gap-2.5">
                 <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
                   {activeBrief.name}
                 </span>
-                <span className="font-mono-tabular text-xs text-[var(--accent-rust)]">
-                  {stimulusMap[activeBrief.id]?.weeklySets ?? 0} sets / wk
+                <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-rust)]">
+                  {activeBrief.movementPattern}
+                </span>
+                <span className="font-mono-tabular text-xs text-[var(--ink-secondary)]">
+                  {activeStimulus?.weeklySets ?? 0} sets / wk
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                {activeBrief.scientificName} · {activeBrief.movementPattern}
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                {showHeatmap
+                  ? `${formatRecency(activeStimulus?.hoursSinceLastTrained ?? null)} · Click for anatomy & exercises`
+                  : `${activeBrief.scientificName} · Target ${activeBrief.weeklySetTarget}`}
               </p>
             </div>
           ) : (
             <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--ink-secondary)]">
-              Hover figure to separate muscles. Click or Tab + Enter any muscle to inspect exercises.
+              Hover anywhere on the body from head to toe to separate muscles. Click or Tab + Enter any muscle to inspect.
             </div>
           )}
         </div>
 
-        {/* Canonical Dual-Layer SVG */}
+        {/* Canonical Multi-Layer SVG with Expanded Margin ViewBox */}
         <svg
           viewBox={anatomyData.canonicalViewBox}
-          className="h-[460px] w-full max-w-[340px] select-none md:h-[560px] md:max-w-[400px]"
+          className="h-[460px] w-full max-w-[360px] select-none md:h-[560px] md:max-w-[440px]"
           role="img"
           aria-label={`Interactive ${sex} ${view} muscle anatomy diagram`}
         >
+          {/* Canonical Immobile Full-Body Hover-Intent Zone (covers head-to-toe + exploded radius for all 4 models) */}
+          <rect
+            x={75}
+            y={80}
+            width={574}
+            height={1360}
+            rx={140}
+            fill="transparent"
+            onPointerEnter={handleFigurePointerEnter}
+            onPointerLeave={handleFigurePointerLeave}
+            onPointerMove={handleFigurePointerEnter}
+          />
+
           <g transform={currentModel.normalizeTransform}>
+            {/* Layer 0: Silhouette-hugging hover-intent hull for any peripheral arm/hand reach */}
+            <path
+              d={currentModel.outlinePath}
+              fill="transparent"
+              stroke="transparent"
+              strokeWidth={185}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              onPointerEnter={handleFigurePointerEnter}
+              onPointerLeave={handleFigurePointerLeave}
+              onPointerMove={handleFigurePointerEnter}
+            />
+
             {/* Layer 1: Visual Outer Body Silhouette (ghosts cleanly during explosion) */}
             <motion.path
               d={currentModel.outlinePath}
@@ -354,28 +426,31 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
               vectorEffect="non-scaling-stroke"
               pointerEvents="none"
               initial={false}
-              animate={{ opacity: isExpanded ? 0.25 : 0.92 }}
+              animate={{ opacity: isExpanded ? 0.24 : 0.92 }}
               transition={prefersReducedMotion ? { duration: 0.01 } : { duration: 0.22 }}
             />
 
-            {/* Layer 2: Animated Visual Muscle Cutout Layer (strictly non-interactive) */}
+            {/* Layer 2: Animated Visual Muscle Cutout Layer (non-interactive) */}
             <g pointerEvents="none">
-              {currentModel.parts.map((part) => (
-                <React.Fragment key={`vis-grp-${part.id}`}>
-                  {renderSidePaths(part, 'common', false)}
-                  {renderSidePaths(part, 'left', false)}
-                  {renderSidePaths(part, 'right', false)}
+              {currentModel.parts.map((part, partIdx) => (
+                <React.Fragment key={`vis-grp-${part.id}-${partIdx}`}>
+                  {renderSidePaths(part, partIdx, 'common', false)}
+                  {renderSidePaths(part, partIdx, 'left', false)}
+                  {renderSidePaths(part, partIdx, 'right', false)}
                 </React.Fragment>
               ))}
             </g>
 
-            {/* Layer 3: Immobile Transparent Hit-Test Layer (zero hover flicker L-001) */}
-            <g>
-              {currentModel.parts.map((part) => (
-                <React.Fragment key={`hit-grp-${part.id}`}>
-                  {renderSidePaths(part, 'common', true)}
-                  {renderSidePaths(part, 'left', true)}
-                  {renderSidePaths(part, 'right', true)}
+            {/* Layer 3: Synchronized Per-Muscle Hit-Test Layer (tracks exploded position; Layer 0 owns expand stability) */}
+            <g
+              onPointerEnter={handleFigurePointerEnter}
+              onPointerLeave={handleFigurePointerLeave}
+            >
+              {currentModel.parts.map((part, partIdx) => (
+                <React.Fragment key={`hit-grp-${part.id}-${partIdx}`}>
+                  {renderSidePaths(part, partIdx, 'common', true)}
+                  {renderSidePaths(part, partIdx, 'left', true)}
+                  {renderSidePaths(part, partIdx, 'right', true)}
                 </React.Fragment>
               ))}
             </g>
@@ -387,15 +462,15 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--ink-secondary)]">
         <span className="inline-flex items-center gap-2">
           <span className="h-3 w-3 rounded-sm border border-[var(--svg-muscle-stroke)] bg-[var(--accent-rust)]" />
-          Selected / Trained Today
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-3 rounded-sm border border-[var(--svg-muscle-stroke)] bg-[var(--svg-synergist)]" />
-          Synergist / Fresh
+          {showHeatmap ? 'Trained < 24h / Selected' : 'Selected Muscle'}
         </span>
         <span className="inline-flex items-center gap-2">
           <span className="h-3 w-3 rounded-sm border border-[var(--svg-muscle-stroke)] bg-[var(--accent-ochre)]" />
-          Recovering (24 to 48h)
+          Rebuilding (24 to 48h)
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3 w-3 rounded-sm border border-[var(--svg-muscle-stroke)] bg-[var(--accent-green)]" />
+          {showHeatmap ? 'Fresh / Ready (48h+)' : 'Synergist Pairing'}
         </span>
         <span className="inline-flex items-center gap-2">
           <span className="h-3 w-3 rounded-sm border border-[var(--svg-muscle-stroke)] bg-[var(--svg-muscle-rest)]" />

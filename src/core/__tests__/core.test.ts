@@ -4,10 +4,20 @@ import {
   calculateMifflinStJeor,
   computeNutritionPlan,
 } from '../nutrition/nutritionEngine';
-import { generateRegionalMealPlan } from '../nutrition/mealPlanner';
+import {
+  generateRegionalMealPlan,
+  getMealAlternativesCount,
+} from '../nutrition/mealPlanner';
 import { generateTrainingJourney } from '../training/trainingEngine';
+import {
+  buildExerciseHistoryMap,
+  countTotalPrsAcrossLogs,
+  isSetNewPr,
+} from '../training/prTracker';
 import { generateWeeklyPhysiologyDigest } from '../physiology/weeklyDigest';
 import { computeMuscleStimulus } from '../physiology/stimulusTracker';
+import { computeConsistencyAndMilestones } from '../physiology/milestones';
+import { buildDemoLogs, DEMO_PROFILE } from '../storage/demoData';
 import {
   buildParametricPhysiquePaths,
   getBaselineParams,
@@ -22,7 +32,7 @@ import {
 } from '../units/units';
 import { MUSCLE_KNOWLEDGE } from '../anatomy/muscleKnowledge';
 import anatomyData from '../anatomy/anatomyData.generated.json';
-import type { UserProfile } from '../types/domain';
+import type { PhysiqueBaseline, UserProfile } from '../types/domain';
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {
@@ -93,7 +103,7 @@ describe('Nutrition Engine (PDF Benchmark Archetypes)', () => {
     const plan = computeNutritionPlan(p);
     expect(plan.estimatedTdee).toBe(2016);
     expect(plan.dailyCalories).toBe(1500);
-    expect(plan.macros.proteinGrams).toBe(112); // ~2.4 g/kg LBM
+    expect(plan.macros.proteinGrams).toBe(112);
     expect(plan.macros.fatGrams).toBe(47);
   });
 
@@ -131,7 +141,7 @@ describe('Nutrition Engine (PDF Benchmark Archetypes)', () => {
   });
 });
 
-describe('Regional Meal Planner', () => {
+describe('Regional Meal Planner & 1-Click Swaps', () => {
   it('generates requested meal count matching dietary pattern and allergies', () => {
     const p = makeProfile({
       cuisineStyle: 'indian_south_asian',
@@ -143,6 +153,18 @@ describe('Regional Meal Planner', () => {
     const meals = generateRegionalMealPlan(p, plan);
     expect(meals).toHaveLength(4);
     expect(meals.every((m) => m.proteinGrams >= 20 && m.items.length >= 2)).toBe(true);
+  });
+
+  it('provides multiple meal swap alternatives across slots while keeping macros fixed', () => {
+    const p = makeProfile({ cuisineStyle: 'indian_south_asian', dietaryPattern: 'omnivore', mealsPerDay: 4 });
+    const plan = computeNutritionPlan(p);
+    expect(getMealAlternativesCount('breakfast', p)).toBeGreaterThanOrEqual(2);
+    expect(getMealAlternativesCount('snack', p)).toBeGreaterThanOrEqual(2);
+
+    const firstPass = generateRegionalMealPlan(p, plan, { breakfast: 0 });
+    const swapped = generateRegionalMealPlan(p, plan, { breakfast: 1 });
+    expect(swapped[0].title).not.toBe(firstPass[0].title);
+    expect(swapped[0].calories).toBe(firstPass[0].calories);
   });
 });
 
@@ -159,7 +181,8 @@ describe('Bundled Free Exercise DB & Anatomy Registry', () => {
     }
   });
 
-  it('remediates all 3 v3 anatomy SVG dataset gaps across male & female models', () => {
+  it('remediates all 3 v3 anatomy SVG dataset gaps and expands viewBox margin', () => {
+    expect(anatomyData.canonicalViewBox).toBe('-110 -50 944 1590');
     const maleBackIds = new Set(anatomyData.male.posterior.parts.map((p) => p.id));
     const femaleBackIds = new Set(anatomyData.female.posterior.parts.map((p) => p.id));
 
@@ -191,7 +214,7 @@ describe('Bundled Free Exercise DB & Anatomy Registry', () => {
   });
 });
 
-describe('Weekly Physiology Digest & Stimulus Heatmap', () => {
+describe('Weekly Physiology Digest, Stimulus Heatmap, PRs & Consistency', () => {
   it('reassures week 1 scale jump >1 kg as glycogen/fluid rather than adipose gain', () => {
     const digest = generateWeeklyPhysiologyDigest({
       weekNumber: 1,
@@ -242,26 +265,64 @@ describe('Weekly Physiology Digest & Stimulus Heatmap', () => {
     expect(stimulus.chest.weeklySets).toBe(3);
     expect(stimulus['front-deltoids'].weeklySets).toBe(1.5);
   });
+
+  it('computes demo logs, PR detection, and 84-day consistency heatmap', () => {
+    const demoLogs = buildDemoLogs();
+    expect(DEMO_PROFILE.name).toContain('Demo');
+    expect(demoLogs.length).toBe(10);
+
+    const history = buildExerciseHistoryMap(demoLogs);
+    expect(history['Barbell_Bench_Press_-_Medium_Grip'].bestWeightKg).toBe(75);
+    expect(isSetNewPr('Barbell_Bench_Press_-_Medium_Grip', { reps: 10, weightKg: 80 }, history)).toBe(true);
+    expect(countTotalPrsAcrossLogs(demoLogs)).toBeGreaterThanOrEqual(2);
+
+    const summary = computeConsistencyAndMilestones(demoLogs);
+    expect(summary.cells).toHaveLength(84);
+    expect(summary.milestones.some((m) => m.id === 'first-pr' && m.earned)).toBe(true);
+  });
 });
 
-describe('Parametric Physique Rig (L-006 Topology Parity)', () => {
-  it('keeps identical SVG command structure across Week 0 and Week 24 for both sexes', () => {
+describe('Parametric Physique Rig (L-006 Topology Parity & Biometric Scaling)', () => {
+  it('keeps identical SVG command structure across all 5 baselines, both sexes, and Week 0..24', () => {
+    const baselines: PhysiqueBaseline[] = [
+      'lean_slender',
+      'average_untrained',
+      'athletic_active',
+      'broad_higher_bf',
+      'muscular',
+    ];
     for (const sex of ['male', 'female'] as const) {
-      const base = getBaselineParams('broad_higher_bf');
-      const w0 = buildParametricPhysiquePaths(
-        sex,
-        projectPhysiqueParams(sex === 'male' ? 'broad_higher_bf' : 'average_untrained', 'fat_loss', 'hybrid', 0),
-        base,
-      );
-      const w24 = buildParametricPhysiquePaths(
-        sex,
-        projectPhysiqueParams(sex === 'male' ? 'broad_higher_bf' : 'average_untrained', 'fat_loss', 'hybrid', 24),
-        base,
-      );
-      const cmdCount0 = w0.silhouettePath.match(/[MCLZ]/g)?.length;
-      const cmdCount24 = w24.silhouettePath.match(/[MCLZ]/g)?.length;
-      expect(cmdCount0).toBe(cmdCount24);
-      expect(w0.definitionPaths.length).toBe(w24.definitionPaths.length);
+      for (const baselineKey of baselines) {
+        const base = getBaselineParams(baselineKey, {
+          heightCm: 175,
+          weightKg: 75,
+          bodyFatPercent: 18,
+        });
+        const w0 = buildParametricPhysiquePaths(
+          sex,
+          projectPhysiqueParams(baselineKey, 'fat_loss', 'hybrid', 0, 85, 0, 0, {
+            heightCm: 162,
+            weightKg: 62,
+          }),
+          base,
+        );
+        const w24 = buildParametricPhysiquePaths(
+          sex,
+          projectPhysiqueParams(baselineKey, 'lean_hypertrophy', 'commercial_gym', 24, 95, 0.12, 0.1, {
+            heightCm: 192,
+            weightKg: 94,
+          }),
+          base,
+        );
+        expect(w0.viewBox).toBe('0 0 360 540');
+        expect(w0.silhouettePath.match(/[MCLZ]/g)?.length).toBe(
+          w24.silhouettePath.match(/[MCLZ]/g)?.length,
+        );
+        expect(w0.leftArmPath.match(/[MCLZ]/g)?.length).toBe(
+          w24.leftArmPath.match(/[MCLZ]/g)?.length,
+        );
+        expect(w0.definitionPaths.length).toBe(w24.definitionPaths.length);
+      }
     }
   });
 });

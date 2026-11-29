@@ -8,6 +8,7 @@ import { PlanOverview } from './components/plan/PlanOverview';
 import { DailyLogger } from './components/logger/DailyLogger';
 import { PhysiologyDigestView } from './components/physiology/PhysiologyDigestView';
 import { PhysiqueVisualizer } from './components/physique/PhysiqueVisualizer';
+import { WorkoutSessionRunner } from './components/workout/WorkoutSessionRunner';
 
 export function App() {
   return (
@@ -19,6 +20,7 @@ export function App() {
             <Route path="/onboarding" element={<OnboardingWizard />} />
             <Route path="/plan" element={<PlanOverview />} />
             <Route path="/log" element={<DailyLogger />} />
+            <Route path="/workout" element={<WorkoutSessionRunner />} />
             <Route path="/physiology" element={<PhysiologyDigestView />} />
             <Route path="/physique" element={<PhysiqueVisualizer />} />
             <Route path="*" element={<Navigate to="/" replace />} />

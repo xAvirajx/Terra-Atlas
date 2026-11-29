@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, RefreshCw, Utensils, Dumbbell } from 'lucide-react';
+import { ArrowRight, Play, RefreshCw, Utensils, Dumbbell } from 'lucide-react';
 import { useAtlas } from '../../state/AtlasContext';
 import { findExerciseSubstitutions } from '../../core/exercises/exerciseCatalog';
 import type { ExerciseRecord } from '../../core/types/domain';
 import { formatHeight, formatWeight } from '../../core/units/units';
 
 export const PlanOverview: React.FC = () => {
-  const { profile, hasOnboarded, nutritionPlan, mealPlan, trainingJourney } = useAtlas();
+  const { profile, hasOnboarded, nutritionPlan, mealPlan, swapMealSlot, trainingJourney } = useAtlas();
   const [swappedMap, setSwappedMap] = useState<Record<string, ExerciseRecord>>({});
 
   const handleCycleSub = (originalId: string, currentEx: ExerciseRecord) => {
@@ -19,7 +19,10 @@ export const PlanOverview: React.FC = () => {
 
   return (
     <div className="space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-6">
+      <div
+        data-tour-id="plan-overview-header"
+        className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-6"
+      >
         <div>
           <h1 className="font-display text-3xl font-bold text-[var(--ink-primary)] md:text-4xl">
             Curated Nutrition & Training Plan
@@ -120,31 +123,48 @@ export const PlanOverview: React.FC = () => {
         </p>
       </section>
 
-      {/* Regional Meal Plan */}
+      {/* Regional Meal Plan with 1-Click Meal Swap */}
       <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Utensils className="h-5 w-5 text-[var(--accent-green)]" />
-          <h2 className="font-display text-2xl font-semibold text-[var(--ink-primary)]">
-            Regional Meal Blueprint ({profile.cuisineStyle.replace(/_/g, ' ')})
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Utensils className="h-5 w-5 text-[var(--accent-green)]" />
+            <h2 className="font-display text-2xl font-semibold text-[var(--ink-primary)]">
+              Regional Meal Blueprint ({profile.cuisineStyle.replace(/_/g, ' ')})
+            </h2>
+          </div>
+          <span className="text-xs text-[var(--ink-muted)]">
+            1-click meal swaps keep your calorie and macro split aligned
+          </span>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           {mealPlan.map((meal) => (
             <article
-              key={meal.slot}
+              key={meal.slotKey}
               className="flex flex-col justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5"
             >
               <div>
-                <div className="flex items-baseline justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-green)]">
                     {meal.slot}
                   </span>
-                  <span className="font-mono-tabular text-xs text-[var(--ink-muted)]">
-                    {meal.calories} kcal
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono-tabular text-xs text-[var(--ink-muted)]">
+                      {meal.calories} kcal
+                    </span>
+                    {meal.alternativesCount > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => swapMealSlot(meal.slotKey)}
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-green)]"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        Swap Meal
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <h3 className="font-display mt-1 text-lg font-semibold text-[var(--ink-primary)]">
+                <h3 className="font-display mt-1.5 text-lg font-semibold text-[var(--ink-primary)]">
                   {meal.title}
                 </h3>
                 <ul className="mt-2.5 list-disc space-y-1 pl-4 text-sm text-[var(--ink-secondary)]">
@@ -163,7 +183,7 @@ export const PlanOverview: React.FC = () => {
         </div>
       </section>
 
-      {/* Curated Training Split */}
+      {/* Curated Training Split with Direct Session Runner Launch */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -183,16 +203,26 @@ export const PlanOverview: React.FC = () => {
               key={day.dayIndex}
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5"
             >
-              <div className="border-b border-[var(--border-hairline)] pb-3">
-                <span className="font-mono-tabular text-xs font-semibold text-[var(--accent-rust)]">
-                  DAY {day.dayIndex}
-                </span>
-                <h3 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
-                  {day.title}
-                </h3>
-                {day.conditioningNote && (
-                  <p className="mt-1 text-xs text-[var(--accent-green)]">{day.conditioningNote}</p>
-                )}
+              <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-3">
+                <div>
+                  <span className="font-mono-tabular text-xs font-semibold text-[var(--accent-rust)]">
+                    DAY {day.dayIndex}
+                  </span>
+                  <h3 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
+                    {day.title}
+                  </h3>
+                  {day.conditioningNote && (
+                    <p className="mt-1 text-xs text-[var(--accent-green)]">{day.conditioningNote}</p>
+                  )}
+                </div>
+
+                <Link
+                  to={`/workout?day=${day.dayIndex}`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-rust)] px-3 py-1.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
+                >
+                  <Play className="h-3 w-3" />
+                  Start Session
+                </Link>
               </div>
 
               <ul className="divide-y divide-[var(--border-hairline)]">
