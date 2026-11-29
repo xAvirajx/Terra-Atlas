@@ -1,0 +1,63 @@
+name: Anatomy, Exercise DB, or Physiology Data Issue
+description: Report an SVG muscle mapping issue, Free Exercise DB discrepancy, or physiology citation error.
+title: "[Data]: "
+labels:
+  - anatomy-svg
+  - physiology-data
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for issues affecting SVG muscle geometry/hit-testing, 1:1 `free-exercise-db` slug mapping, `src/core/` physiological formulas, or peer-reviewed citations.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Data Category
+      options:
+        - SVG Muscle Geometry / Radial Explosion Vector
+        - SVG Hit-Test Layer / Hover Hysteresis
+        - 1:1 Free Exercise DB Slug Mapping
+        - Muscle Knowledge Brief (Origin, Insertion, Antagonist)
+        - Energy Expenditure / Macro / Meal Planner Math
+        - Weekly Physiology Digest Citation
+        - Parametric Physique Morph Rig
+    validations:
+      required: true
+
+  - type: input
+    id: target
+    attributes:
+      label: Affected Muscle ID, Exercise ID, or Source File
+      description: Specify the exact InteractiveMuscleId, exercise slug, or file path.
+      placeholder: e.g., lats, chest, src/core/anatomy/anatomyData.generated.json
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: views
+    attributes:
+      label: Affected Anatomical Views (if applicable)
+      options:
+        - label: Male Anterior
+        - label: Male Posterior
+        - label: Female Anterior
+        - label: Female Posterior
+        - label: Not Applicable (Pure Engine / Data)
+
+  - type: textarea
+    id: discrepancy
+    attributes:
+      label: Discrepancy Details
+      description: Explain what is inaccurate, misaligned, unmapped, or miscalculated.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: Authoritative Source or Citation
+      description: Provide a DOI, PubMed URL, `yuhonas/free-exercise-db` record ID, or anatomical reference.
+      placeholder: e.g., Damas et al. (2016), J Physiol 594(18) / free-exercise-db ID
+    validations:
+      required: true

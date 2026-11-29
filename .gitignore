@@ -1,2 +1,22 @@
-
+# Dependencies
 node_modules/
+
+# Build & TypeScript incremental outputs
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Local Vite & test caches
+.vite/
+coverage/
+
+# Environment variables
+.env
+.env.*
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+
+# Design audit artifacts
+.taste-skill/

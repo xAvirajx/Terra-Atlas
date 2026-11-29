@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AtlasProvider } from './state/AtlasContext';
 import { AppShell } from './components/layout/AppShell';
@@ -11,7 +12,7 @@ import { PhysiqueVisualizer } from './components/physique/PhysiqueVisualizer';
 export function App() {
   return (
     <AtlasProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <AppShell>
           <Routes>
             <Route path="/" element={<AtlasHomePage />} />

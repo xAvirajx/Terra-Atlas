@@ -1,0 +1,107 @@
+name: Bug Report
+description: Report a UI glitch, calculation discrepancy, routing failure, or runtime error in Terra Atlas.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue in **Terra Atlas**. Please fill out the environment and reproduction details below so we can diagnose it quickly.
+
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      description: Which browser were you using when the bug occurred?
+      options:
+        - Chrome / Chromium
+        - Firefox
+        - Safari (macOS / iOS)
+        - Microsoft Edge
+        - Mobile Chrome (Android)
+        - Mobile Safari (iOS)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: viewport
+    attributes:
+      label: Viewport
+      description: Approximate screen size where the issue is reproducible.
+      options:
+        - Desktop (1440px+)
+        - Laptop (1024px - 1439px)
+        - Tablet (768px - 1023px)
+        - Mobile (390px - 767px)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme
+      description: Which DESIGN.md palette was active?
+      options:
+        - Light (Travertine & Terracotta)
+        - Dark (Volcanic Basalt & Ochre)
+        - Both Light & Dark
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      description: Which route or subsystem is affected?
+      options:
+        - Interactive Anatomy Atlas (/)
+        - Onboarding Wizard (/onboarding)
+        - Nutrition & Training Plan (/plan)
+        - Daily Logger & Recovery Heatmap (/log)
+        - Weekly Physiology Digest (/physiology)
+        - Parametric Physique Visualizer (/physique)
+        - Local-First Storage / JSON Export-Import
+        - Routing / Build / CI
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: Describe the observed behavior versus what you expected to happen.
+      placeholder: Expected the muscle drawer to open cleanly on tap; instead...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction Steps
+      description: Step-by-step instructions to reproduce the issue.
+      value: |
+        1. Navigate to '...'
+        2. Click or interact with '...'
+        3. Observe '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Errors or Screenshots
+      description: Paste any browser console errors, failing test output, or attach screenshots.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I confirmed this is reproducible on the latest main branch or live GitHub Pages deployment.
+          required: true
+        - label: I searched existing issues to ensure this is not a duplicate.
+          required: true

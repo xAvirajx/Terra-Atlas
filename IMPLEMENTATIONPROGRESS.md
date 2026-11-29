@@ -28,6 +28,7 @@
 | **Phase 6** | Deterministic Weekly Physiology Digest ("What Is Changing Inside & Out") | 🟢 Done | 100% |
 | **Phase 7** | Animated Parametric Physique Projection Visualizer (Week 0 to Week 24 Morph) | 🟢 Done | 100% |
 | **Phase 8** | Unit Tests, Production Build, `impeccable detect` & Browser QA | 🟢 Done | 100% |
+| **Phase 9** | Studio-Grade GitHub Repository Showcase, Self-Hosted Assets, CI/Pages & Community Docs | 🟢 Done | 100% |
 
 ---
 
@@ -36,3 +37,4 @@
 * **2026-11-29 (Phase 0-1):** Installed `uv`, `specify-cli` (`--integration agy`), `grill-me`, `grilling`, `prototype`, `grill-with-docs`, `design-taste-frontend`, and `impeccable`; persisted 5 framework files and `.agents/` rules, agents, skills, and hooks.
 * **2026-11-29 (Phase 2-7):** Implemented pure domain core (`src/core/`), extracted dual-gender MIT SVG anatomy with remediated v3 gaps, ingested 876 `free-exercise-db` records with 1:1 slug mapping, and built all UI routes (`/` Atlas, `/onboarding`, `/plan`, `/log`, `/physiology`, `/physique`).
 * **2026-11-29 (Phase 8):** Verified 12/12 Vitest unit tests, `tsc --noEmit`, `vite build`, `npx impeccable detect src/` (exit code 0), and Browser QA across desktop (`1440px`) and mobile (`390px`) in Light & Dark modes with 0 console/page errors.
+* **2026-11-30 (Phase 9):** Created dual-theme self-hosted SVG specimen plates, 1280x640 OpenGraph social preview, 8 Light/Dark app captures in `.github/assets/`, flagship `README.md`, community governance files (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE`), YAML issue/PR templates, GitHub Actions CI & SPA Pages workflows (`vite.config.ts` / `src/App.tsx` / `index.html`), `.gitignore` untracking cleanup (`dist/`, `tsconfig.app.tsbuildinfo`), and repository branding scripts.

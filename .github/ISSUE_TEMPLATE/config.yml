@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability
+    url: https://github.com/xAvirajx/Terra-Atlas/security/advisories/new
+    about: Report security vulnerabilities privately instead of opening a public issue.
