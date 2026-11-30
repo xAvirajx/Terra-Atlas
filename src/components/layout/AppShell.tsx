@@ -55,11 +55,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-3.5 md:px-10">
-          <Link to="/" className="flex items-baseline gap-2.5">
+          <Link to="/" className="flex shrink-0 items-baseline gap-2.5 whitespace-nowrap">
             <span className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)]">
               Terra Atlas
             </span>
-            <span className="font-mono-tabular hidden text-[11px] uppercase tracking-widest text-[var(--ink-muted)] sm:inline">
+            <span className="font-mono-tabular hidden text-[11px] uppercase tracking-widest text-[var(--ink-muted)] xl:inline">
               Anatomy & Physiology
             </span>
           </Link>
@@ -72,7 +72,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 to={item.to}
                 end={item.to === '/'}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  `shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors lg:px-3 ${
                     isActive
                       ? 'bg-[var(--bg-surface)] font-semibold text-[var(--accent-rust)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -100,7 +100,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
             <Link
               to="/onboarding"
-              className="hidden rounded-full border border-[var(--accent-rust)] bg-[var(--accent-rust)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)] sm:inline-flex"
+              className="hidden shrink-0 whitespace-nowrap rounded-full border border-[var(--accent-rust)] bg-[var(--accent-rust)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)] sm:inline-flex"
             >
               {hasOnboarded ? 'Update Profile' : 'Personalize Plan'}
             </Link>

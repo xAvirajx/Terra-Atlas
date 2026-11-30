@@ -556,7 +556,9 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
                 Hover anywhere on the body from head to toe to separate muscles. Click or Tab + Enter any muscle to inspect.
               </span>
               <span className="md:hidden">
-                Tap the figure to separate muscles, then tap any muscle or use the quick chips below.
+                {isExpanded
+                  ? 'Muscles separated. Tap any muscle or use the quick chips below.'
+                  : 'Tap the figure to separate muscles, or use the quick chips below.'}
               </span>
             </div>
           )}

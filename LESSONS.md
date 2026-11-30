@@ -126,6 +126,14 @@
 * **Fix Applied:** Added `min-w-0` to both CSS Grid columns in `PhysiqueVisualizer.tsx` and `OnboardingWizard.tsx`, replaced `truncate` with `break-words` in Regional Shape Attribution, enforced vertical C1 tangent handles (`cp2_in.x === node.x === cp1_out.x`) at waist/hip/thigh extrema in `bezierPathBuilder.ts`, and calibrated trochanter soft-tissue offsets in `skeletalRig.ts`.
 * **Prevention Rule:** Always pair CSS Grid column wrappers (`lg:col-span-*`) with `min-w-0` whenever children contain long text or controls, avoid `white-space: nowrap` (`truncate`) inside mobile grid cards, and enforce vertical/collinear C1 tangents across lateral body-contour extrema (`lat`, `waist`, `hip`, `thigh`, `calf`).
 
+### `L-014` — Desktop Header Nav Wrapping & Touch State-Aware Prompt Copy
+* **Date:** `2026-11-30`
+* **Subsystem:** `Layout / Mobile UX`
+* **Symptom:** At `1440x900`, the desktop `<header>` navigation bar wrapped multi-word route labels (`Anatomy Atlas`, `Nutrition & Split`, `Daily Log`, `Weekly Physiology`, `Physique Morph`) and the `Personalize Plan` CTA across two lines; additionally, on mobile `< 768px`, the instruction box below the Anatomy Atlas SVG still read `"Tap the figure to separate muscles..."` even when `isExpanded` was already `true`.
+* **Root Cause:** Brand link, `NavLink` items, and CTA lacked `shrink-0 whitespace-nowrap` while the brand subtitle displayed at `sm:` (`1280px` container), and the `<md` hint span in `AnatomyExplorer.tsx` was static instead of branching on `isExpanded`.
+* **Fix Applied:** Added `shrink-0 whitespace-nowrap` across brand, `NavLink` items, and `/onboarding` CTA (`hidden xl:inline` on `"Anatomy & Physiology"` subtitle) in `AppShell.tsx`, and rendered state-aware assembled/separated mobile prompt copy in `AnatomyExplorer.tsx`.
+* **Prevention Rule:** Always constrain horizontal `<header>` navigation items with `shrink-0 whitespace-nowrap` (deferring optional brand eyebrows to `xl:inline`), and ensure interactive helper banners reflect the active exploded/assembled state cleanly.
+
 ---
 
 ## 4. Active Session Summary Table
@@ -139,3 +147,4 @@
 | `L-011` | `Design/Theme` | Smooth `420ms` View Transitions circular reveal + `450ms` `.theme-transitioning` fallback. | Resolved |
 | `L-012` | `Anatomy SVG / Mobile` | Touch two-tap flow, `Assembled`/`Separated` control, Quick Muscle Chip Bar, calibrated gaps. | Resolved |
 | `L-013` | `Avatar Morph / Mobile` | Fixed CSS Grid `min-w-0` mobile overflow and C1 hip-to-thigh Bézier continuity. | Resolved |
+| `L-014` | `Layout / Mobile UX` | Single-line `AppShell` header nav (`shrink-0 whitespace-nowrap`) and state-aware mobile SVG hint copy. | Resolved |
