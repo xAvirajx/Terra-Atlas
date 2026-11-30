@@ -28,34 +28,34 @@ function extractOutlinePath(source, accessibilityLabel) {
   return match[1];
 }
 
-// Calibrated radial explosion vectors (dx, dy in canonical 724x1448 viewBox units)
+// Calibrated radial explosion vectors (dx, dy in canonical 724x1448 space, expanded for clear separation on desktop & 390px mobile)
 const EXPLOSION_VECTORS = {
-  head: { left: [0, -14], right: [0, -14], common: [0, -14] },
-  hair: { left: [0, -14], right: [0, -14], common: [0, -14] },
-  neck: { left: [-4, -10], right: [4, -10], common: [0, -10] },
-  trapezius: { left: [-10, -12], right: [10, -12] },
-  'front-deltoids': { left: [-18, -8], right: [18, -8] },
-  'back-deltoids': { left: [-18, -8], right: [18, -8] },
-  chest: { left: [-12, -4], right: [12, -4] },
-  'middle-back': { left: [-11, -6], right: [11, -6] },
-  lats: { left: [-16, 2], right: [16, 2] },
-  'lower-back': { left: [-9, 4], right: [9, 4] },
-  biceps: { left: [-22, 0], right: [22, 0] },
-  triceps: { left: [-22, 2], right: [22, 2] },
-  forearm: { left: [-26, 6], right: [26, 6] },
-  hands: { left: [-26, 10], right: [26, 10] },
-  abs: { left: [-6, 0], right: [6, 0] },
-  obliques: { left: [-15, 2], right: [15, 2] },
-  gluteal: { left: [-11, 8], right: [11, 8] },
-  abductors: { left: [-18, 4], right: [18, 4] },
-  adductor: { left: [-5, 10], right: [5, 10] },
-  quadriceps: { left: [-13, 12], right: [13, 12] },
-  hamstring: { left: [-13, 12], right: [13, 12] },
-  knees: { left: [-12, 14], right: [12, 14] },
-  tibialis: { left: [-13, 18], right: [13, 18] },
-  calves: { left: [-13, 18], right: [13, 18] },
-  ankles: { left: [-12, 20], right: [12, 20] },
-  feet: { left: [-12, 22], right: [12, 22] },
+  head: { left: [0, -32], right: [0, -32], common: [0, -32] },
+  hair: { left: [0, -32], right: [0, -32], common: [0, -32] },
+  neck: { left: [-18, -46], right: [18, -46], common: [0, -48] },
+  trapezius: { left: [-42, -56], right: [42, -56], common: [0, -50] },
+  'front-deltoids': { left: [-92, -38], right: [92, -38] },
+  'back-deltoids': { left: [-92, -38], right: [92, -38] },
+  chest: { left: [-46, -20], right: [46, -20] },
+  'middle-back': { left: [-40, -24], right: [40, -24] },
+  lats: { left: [-80, 4], right: [80, 4] },
+  'lower-back': { left: [-30, 18], right: [30, 18] },
+  biceps: { left: [-112, -2], right: [112, -2] },
+  triceps: { left: [-114, 10], right: [114, 10] },
+  forearm: { left: [-138, 34], right: [138, 34] },
+  hands: { left: [-148, 44], right: [148, 44] },
+  abs: { left: [-26, 6], right: [26, 6] },
+  obliques: { left: [-70, 12], right: [70, 12] },
+  gluteal: { left: [-46, 32], right: [46, 32] },
+  abductors: { left: [-84, 24], right: [84, 24] },
+  adductor: { left: [-20, 48], right: [20, 48] },
+  quadriceps: { left: [-62, 50], right: [62, 50] },
+  hamstring: { left: [-62, 50], right: [62, 50] },
+  knees: { left: [-62, 66], right: [62, 66] },
+  tibialis: { left: [-62, 86], right: [62, 86] },
+  calves: { left: [-62, 86], right: [62, 86] },
+  ankles: { left: [-62, 102], right: [62, 102] },
+  feet: { left: [-62, 104], right: [62, 104] },
 };
 
 const INTERACTIVE_IDS = new Set([
@@ -80,8 +80,20 @@ const INTERACTIVE_IDS = new Set([
   'neck',
 ]);
 
+function mergePartPaths(existing, incoming) {
+  const merged = { ...existing };
+  for (const side of ['left', 'right', 'common']) {
+    const a = existing[side] ?? [];
+    const b = incoming[side] ?? [];
+    if (a.length > 0 || b.length > 0) {
+      merged[side] = [...a, ...b];
+    }
+  }
+  return merged;
+}
+
 function transformBodyEntries(entries, sex, view) {
-  const result = [];
+  const rawResult = [];
 
   for (const entry of entries) {
     const slug = entry.slug;
@@ -89,7 +101,7 @@ function transformBodyEntries(entries, sex, view) {
     // Remediate v3 gap #1: Split posterior upper-back into lats and middle-back
     if (slug === 'upper-back') {
       if (sex === 'male') {
-        result.push({
+        rawResult.push({
           id: 'middle-back',
           interactive: true,
           path: {
@@ -97,7 +109,7 @@ function transformBodyEntries(entries, sex, view) {
             right: [entry.path.right[0], entry.path.right[1]].filter(Boolean),
           },
         });
-        result.push({
+        rawResult.push({
           id: 'lats',
           interactive: true,
           path: {
@@ -106,7 +118,7 @@ function transformBodyEntries(entries, sex, view) {
           },
         });
       } else {
-        result.push({
+        rawResult.push({
           id: 'middle-back',
           interactive: true,
           path: {
@@ -114,7 +126,7 @@ function transformBodyEntries(entries, sex, view) {
             right: [entry.path.right[0]].filter(Boolean),
           },
         });
-        result.push({
+        rawResult.push({
           id: 'lats',
           interactive: true,
           path: {
@@ -129,7 +141,7 @@ function transformBodyEntries(entries, sex, view) {
     // Remediate v3 gap #2: Split outer gluteal medius wing into dedicated abductors
     if (slug === 'gluteal') {
       if (sex === 'male') {
-        result.push({
+        rawResult.push({
           id: 'abductors',
           interactive: true,
           path: {
@@ -137,7 +149,7 @@ function transformBodyEntries(entries, sex, view) {
             right: [entry.path.right[0]].filter(Boolean),
           },
         });
-        result.push({
+        rawResult.push({
           id: 'gluteal',
           interactive: true,
           path: {
@@ -146,7 +158,7 @@ function transformBodyEntries(entries, sex, view) {
           },
         });
       } else {
-        result.push({
+        rawResult.push({
           id: 'abductors',
           interactive: true,
           path: {
@@ -154,7 +166,7 @@ function transformBodyEntries(entries, sex, view) {
             right: [entry.path.right[1]].filter(Boolean),
           },
         });
-        result.push({
+        rawResult.push({
           id: 'gluteal',
           interactive: true,
           path: {
@@ -171,14 +183,11 @@ function transformBodyEntries(entries, sex, view) {
       mappedId = view === 'anterior' ? 'front-deltoids' : 'back-deltoids';
     } else if (slug === 'adductors') {
       mappedId = 'adductor';
-    }
-
-    // Remediate anterior calves vs tibialis: map tibialis as calves interactive or non-interactive calves
-    if (slug === 'tibialis') {
+    } else if (slug === 'tibialis') {
       mappedId = 'calves';
     }
 
-    result.push({
+    rawResult.push({
       id: mappedId,
       interactive: INTERACTIVE_IDS.has(mappedId),
       path: entry.path,
@@ -187,7 +196,7 @@ function transformBodyEntries(entries, sex, view) {
 
   // Remediate v3 gap #3: Supply posterior head and ankle paths on female posterior model
   if (sex === 'female' && view === 'posterior') {
-    result.push({
+    rawResult.push({
       id: 'head',
       interactive: false,
       path: {
@@ -196,7 +205,7 @@ function transformBodyEntries(entries, sex, view) {
         ],
       },
     });
-    result.push({
+    rawResult.push({
       id: 'ankles',
       interactive: false,
       path: {
@@ -210,8 +219,29 @@ function transformBodyEntries(entries, sex, view) {
     });
   }
 
-  // Attach explosion vectors
-  return result.map((part) => {
+  // Deduplicate parts by id (e.g., anterior calves + tibialis merged into one calves part) (L-008)
+  const deduped = [];
+  const byId = new Map();
+  for (const part of rawResult) {
+    const existing = byId.get(part.id);
+    if (existing) {
+      existing.path = mergePartPaths(existing.path, part.path);
+    } else {
+      const cloned = {
+        ...part,
+        path: {
+          ...(part.path.left ? { left: [...part.path.left] } : {}),
+          ...(part.path.right ? { right: [...part.path.right] } : {}),
+          ...(part.path.common ? { common: [...part.path.common] } : {}),
+        },
+      };
+      byId.set(part.id, cloned);
+      deduped.push(cloned);
+    }
+  }
+
+  // Attach calibrated explosion vectors
+  return deduped.map((part) => {
     const vec = EXPLOSION_VECTORS[part.id] ?? { left: [0, 0], right: [0, 0], common: [0, 0] };
     return {
       ...part,
@@ -224,9 +254,9 @@ function transformBodyEntries(entries, sex, view) {
   });
 }
 
-// Canonical viewBox is 0 0 724 1448 across all 4 models via viewTransform
+// Canonical viewBox is padded to -170 -80 1064 1680 so zero exploded paths clip at 390px or 1440px
 const registry = {
-  canonicalViewBox: '0 0 724 1448',
+  canonicalViewBox: '-170 -80 1064 1680',
   male: {
     anterior: {
       normalizeTransform: 'translate(0, 0)',

@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   DailyLogEntry,
   InteractiveMuscleId,
@@ -54,6 +55,20 @@ export const DEFAULT_GUEST_PROFILE: UserProfile = {
   createdAtIso: new Date().toISOString(),
 };
 
+export interface ThemeToggleOrigin {
+  x: number;
+  y: number;
+}
+
+interface ViewTransitionLike {
+  ready: Promise<void>;
+  finished: Promise<void>;
+}
+
+type DocumentWithViewTransition = Document & {
+  startViewTransition?: (callback: () => void) => ViewTransitionLike;
+};
+
 interface AtlasContextValue {
   isReady: boolean;
   appMode: AppMode;
@@ -69,7 +84,7 @@ interface AtlasContextValue {
   isTourOpen: boolean;
   tourStep: number;
   tourCompleted: boolean;
-  toggleTheme: () => void;
+  toggleTheme: (origin?: ThemeToggleOrigin) => void;
   updateProfile: (next: UserProfile, markOnboarded?: boolean, openTourIfFirst?: boolean) => Promise<void>;
   addOrUpdateDailyLog: (entry: DailyLogEntry) => Promise<void>;
   quickLogWeightToday: (weightKg: number) => Promise<void>;
@@ -85,6 +100,15 @@ interface AtlasContextValue {
 
 const AtlasContext = createContext<AtlasContextValue | null>(null);
 
+function applyThemeToDocument(nextTheme: 'light' | 'dark'): void {
+  document.documentElement.setAttribute('data-theme', nextTheme);
+  document.documentElement.style.colorScheme = nextTheme;
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute('content', nextTheme === 'dark' ? '#171512' : '#F4F1EA');
+  }
+}
+
 export function AtlasProvider({ children }: { children: React.ReactNode }) {
   const [isReady, setIsReady] = useState(false);
   const [appMode, setAppMode] = useState<AppMode>('welcome');
@@ -98,11 +122,20 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
   const [tourCompleted, setTourCompleted] = useState<boolean>(() => loadTourCompleted());
   const [isTourOpen, setIsTourOpen] = useState<boolean>(false);
   const [tourStep, setTourStep] = useState<number>(0);
+  const themeFallbackTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    applyThemeToDocument(theme);
     saveThemePreference(theme);
   }, [theme]);
+
+  useEffect(() => {
+    return () => {
+      if (themeFallbackTimerRef.current !== null) {
+        window.clearTimeout(themeFallbackTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -136,8 +169,71 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  const toggleTheme = (origin?: ThemeToggleOrigin) => {
+    const nextTheme: 'light' | 'dark' = theme === 'light' ? 'dark' : 'light';
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (reducedMotion) {
+      setTheme(nextTheme);
+      applyThemeToDocument(nextTheme);
+      return;
+    }
+
+    const doc = document as DocumentWithViewTransition;
+    if (typeof doc.startViewTransition === 'function') {
+      const x = origin?.x ?? window.innerWidth / 2;
+      const y = origin?.y ?? 28;
+      const maxRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      );
+
+      try {
+        const transition = doc.startViewTransition(() => {
+          flushSync(() => {
+            setTheme(nextTheme);
+          });
+          applyThemeToDocument(nextTheme);
+        });
+
+        transition.ready
+          .then(() => {
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${maxRadius}px at ${x}px ${y}px)`,
+                ],
+              },
+              {
+                duration: 420,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                pseudoElement: '::view-transition-new(root)',
+              },
+            );
+          })
+          .catch(() => {
+            // Transition skipped or interrupted; DOM already reflects nextTheme
+          });
+        return;
+      } catch {
+        // Fall through to CSS class transition fallback
+      }
+    }
+
+    // Scoped temporary class fallback (removed after 450ms so SVG hover physics stay fast) (L-011)
+    if (themeFallbackTimerRef.current !== null) {
+      window.clearTimeout(themeFallbackTimerRef.current);
+    }
+    document.documentElement.classList.add('theme-transitioning');
+    setTheme(nextTheme);
+    applyThemeToDocument(nextTheme);
+    themeFallbackTimerRef.current = window.setTimeout(() => {
+      document.documentElement.classList.remove('theme-transitioning');
+      themeFallbackTimerRef.current = null;
+    }, 450);
   };
 
   const enterDemoMode = (openTour = true) => {

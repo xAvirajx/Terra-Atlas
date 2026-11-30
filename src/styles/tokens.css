@@ -26,6 +26,15 @@
   --svg-muscle-stroke: #4A433B;
   --svg-synergist: #557862;
 
+  /* Studio physique figure plate tokens (Light: Raw Linen & Oiled Walnut) */
+  --physique-stage-bg: #F4EFE6;
+  --physique-fill-top: #EDE4D6;
+  --physique-fill-bottom: #E3D7C5;
+  --physique-contour: #8C6239;
+  --physique-wash: #B85332;
+  --physique-fat-accent: #4E664D;
+  --physique-ghost: #8C6239;
+
   --shadow-sheet: 0 12px 32px -12px rgba(30, 27, 24, 0.14);
 }
 
@@ -54,6 +63,15 @@
   --svg-muscle-rest: #463F37;
   --svg-muscle-stroke: #A69C8C;
   --svg-synergist: #679678;
+
+  /* Studio physique figure plate tokens (Dark: Roasted Espresso & Amber Cedar) */
+  --physique-stage-bg: #181512;
+  --physique-fill-top: #26211D;
+  --physique-fill-bottom: #1F1B17;
+  --physique-contour: #B58453;
+  --physique-wash: #D66D4B;
+  --physique-fat-accent: #7A9A78;
+  --physique-ghost: #B58453;
 
   --shadow-sheet: 0 12px 32px -12px rgba(10, 9, 8, 0.45);
 }

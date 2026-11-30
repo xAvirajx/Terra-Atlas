@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronDown, ChevronUp, Dumbbell, Plus, X } from 'lucide-react';
 import { MUSCLE_KNOWLEDGE } from '../../core/anatomy/muscleKnowledge';
 import {
@@ -8,12 +8,25 @@ import {
 import { useAtlas } from '../../state/AtlasContext';
 import type { ExerciseRecord, InteractiveMuscleId } from '../../core/types/domain';
 import { formatWeight, parseWeightToKg } from '../../core/units/units';
+import {
+  parseAndValidateNumericDraft,
+  type NumericFieldSpec,
+} from '../../core/units/numericValidation';
+import { NumericField } from '../common/NumericField';
 
 interface MuscleDrawerProps {
   muscleId: InteractiveMuscleId | null;
   onClose: () => void;
   onSelectMuscle: (id: InteractiveMuscleId) => void;
 }
+
+const QUICK_REPS_SPEC: NumericFieldSpec = {
+  kind: 'integer',
+  min: 1,
+  max: 50,
+  required: true,
+  label: 'reps',
+};
 
 export const MuscleDrawer: React.FC<MuscleDrawerProps> = ({
   muscleId,
@@ -25,11 +38,29 @@ export const MuscleDrawer: React.FC<MuscleDrawerProps> = ({
   const [search, setSearch] = useState('');
   const [expandedExId, setExpandedExId] = useState<string | null>(null);
   const [loggedFeedbackId, setLoggedFeedbackId] = useState<string | null>(null);
-  const [quickReps, setQuickReps] = useState(10);
-  const [quickLoadDisplay, setQuickLoadDisplay] = useState(20);
+  const [quickRepsDraft, setQuickRepsDraft] = useState('10');
+  const [quickLoadDraft, setQuickLoadDraft] = useState('20');
+  const [repsError, setRepsError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const repsRef = useRef<HTMLInputElement>(null);
+  const loadRef = useRef<HTMLInputElement>(null);
 
   const brief = muscleId ? MUSCLE_KNOWLEDGE[muscleId] : null;
   const stimulus = muscleId ? muscleStimulus[muscleId] : null;
+  const unitLabel = profile.unitPreference === 'imperial' ? 'lb' : 'kg';
+
+  const quickLoadSpec: NumericFieldSpec = useMemo(
+    () => ({
+      kind: 'decimal',
+      min: 0,
+      max: profile.unitPreference === 'imperial' ? 1100 : 500,
+      required: true,
+      label: 'load',
+      unit: unitLabel,
+    }),
+    [profile.unitPreference, unitLabel],
+  );
 
   const exercises = useMemo(() => {
     if (!muscleId) return [];
@@ -38,17 +69,41 @@ export const MuscleDrawer: React.FC<MuscleDrawerProps> = ({
 
   if (!muscleId || !brief) return null;
 
-  const unitLabel = profile.unitPreference === 'imperial' ? 'lb' : 'kg';
+  const parsedLoadForLabel = parseAndValidateNumericDraft(quickLoadDraft, quickLoadSpec);
+  const validLoadOrZero = parsedLoadForLabel.valid && parsedLoadForLabel.value !== undefined
+    ? parsedLoadForLabel.value
+    : 0;
 
   const handleQuickLog = async (ex: ExerciseRecord) => {
+    const repsCheck = parseAndValidateNumericDraft(quickRepsDraft, QUICK_REPS_SPEC);
+    if (!repsCheck.valid || repsCheck.value === undefined) {
+      setRepsError(repsCheck.error);
+      repsRef.current?.focus();
+      return;
+    }
+
+    let loadDisplayValue = 0;
+    if (ex.equipment !== 'bodyweight') {
+      const loadCheck = parseAndValidateNumericDraft(quickLoadDraft, quickLoadSpec);
+      if (!loadCheck.valid || loadCheck.value === undefined) {
+        setLoadError(loadCheck.error);
+        loadRef.current?.focus();
+        return;
+      }
+      loadDisplayValue = loadCheck.value;
+    }
+
+    setRepsError(null);
+    setLoadError(null);
+
     const loadKg =
-      ex.equipment === 'bodyweight' ? 0 : parseWeightToKg(quickLoadDisplay, profile.unitPreference);
+      ex.equipment === 'bodyweight' ? 0 : parseWeightToKg(loadDisplayValue, profile.unitPreference);
     await quickLogExerciseToday({
       exerciseId: ex.id,
       exerciseName: ex.name,
       primaryMuscles: ex.primaryMuscles,
       secondaryMuscles: ex.secondaryMuscles,
-      sets: [{ reps: quickReps, weightKg: Math.round(loadKg * 10) / 10, rpe: 8 }],
+      sets: [{ reps: repsCheck.value, weightKg: Math.round(loadKg * 10) / 10, rpe: 8 }],
     });
     setLoggedFeedbackId(ex.id);
     window.setTimeout(() => setLoggedFeedbackId(null), 2000);
@@ -138,45 +193,57 @@ export const MuscleDrawer: React.FC<MuscleDrawerProps> = ({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search by name or equipment"
-                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm text-[var(--ink-primary)] focus:border-[var(--accent-rust)]"
+                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-base text-[var(--ink-primary)] focus:border-[var(--accent-rust)] sm:text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
-                <div>
-                  <label
-                    htmlFor="drawer-quick-reps"
-                    className="block text-xs font-medium text-[var(--ink-secondary)]"
-                  >
-                    Quick-log reps
-                  </label>
-                  <input
-                    id="drawer-quick-reps"
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={quickReps}
-                    onChange={(e) => setQuickReps(Math.max(1, Number(e.target.value) || 1))}
-                    className="font-mono-tabular mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-sm text-[var(--ink-primary)]"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="drawer-quick-load"
-                    className="block text-xs font-medium text-[var(--ink-secondary)]"
-                  >
-                    Quick-log load ({unitLabel})
-                  </label>
-                  <input
-                    id="drawer-quick-load"
-                    type="number"
-                    min={0}
-                    step={2.5}
-                    value={quickLoadDisplay}
-                    onChange={(e) => setQuickLoadDisplay(Math.max(0, Number(e.target.value) || 0))}
-                    className="font-mono-tabular mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-sm text-[var(--ink-primary)]"
-                  />
-                </div>
+                <NumericField
+                  ref={repsRef}
+                  id="drawer-quick-reps"
+                  label="Quick-log reps"
+                  kind="integer"
+                  compact
+                  required
+                  enterKeyHint="next"
+                  labelClassName="block text-xs font-medium text-[var(--ink-secondary)]"
+                  inputClassName="mt-1 !rounded-md"
+                  value={quickRepsDraft}
+                  error={repsError}
+                  onChange={(raw) => {
+                    setQuickRepsDraft(raw);
+                    if (repsError && parseAndValidateNumericDraft(raw, QUICK_REPS_SPEC).valid) {
+                      setRepsError(null);
+                    }
+                  }}
+                  onBlur={() => {
+                    const res = parseAndValidateNumericDraft(quickRepsDraft, QUICK_REPS_SPEC);
+                    setRepsError(res.valid ? null : res.error);
+                  }}
+                />
+                <NumericField
+                  ref={loadRef}
+                  id="drawer-quick-load"
+                  label={`Quick-log load (${unitLabel})`}
+                  kind="decimal"
+                  compact
+                  required
+                  enterKeyHint="done"
+                  labelClassName="block text-xs font-medium text-[var(--ink-secondary)]"
+                  inputClassName="mt-1 !rounded-md"
+                  value={quickLoadDraft}
+                  error={loadError}
+                  onChange={(raw) => {
+                    setQuickLoadDraft(raw);
+                    if (loadError && parseAndValidateNumericDraft(raw, quickLoadSpec).valid) {
+                      setLoadError(null);
+                    }
+                  }}
+                  onBlur={() => {
+                    const res = parseAndValidateNumericDraft(quickLoadDraft, quickLoadSpec);
+                    setLoadError(res.valid ? null : res.error);
+                  }}
+                />
               </div>
 
               {exercises.length === 0 ? (
@@ -260,7 +327,7 @@ export const MuscleDrawer: React.FC<MuscleDrawerProps> = ({
                               ))}
                             </ol>
                             <p className="font-mono-tabular text-[11px] text-[var(--ink-muted)]">
-                              Source: Public Domain Free Exercise DB ({formatWeight(parseWeightToKg(quickLoadDisplay, profile.unitPreference), profile.unitPreference).label} quick-log preset)
+                              Source: Public Domain Free Exercise DB ({formatWeight(parseWeightToKg(validLoadOrZero, profile.unitPreference), profile.unitPreference).label} quick-log preset)
                             </p>
                           </div>
                         )}

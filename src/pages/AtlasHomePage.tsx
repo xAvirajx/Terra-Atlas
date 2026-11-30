@@ -42,7 +42,7 @@ export const AtlasHomePage: React.FC = () => {
 
       <div className="grid gap-10 lg:grid-cols-12">
         {/* Left 7 Columns: Editorial Anatomy Stage */}
-        <section className="space-y-4 lg:col-span-7">
+        <section className="min-w-0 space-y-4 lg:col-span-7">
           <div>
             <h1 className="font-display text-3xl font-bold text-[var(--ink-primary)] md:text-4xl">
               Interactive Muscle & Physiology Atlas
@@ -66,7 +66,7 @@ export const AtlasHomePage: React.FC = () => {
         </section>
 
         {/* Right 5 Columns: Asymmetric Editorial Specimen Summary & Quick Actions */}
-        <aside className="flex flex-col gap-5 lg:col-span-5 lg:pt-16">
+        <aside className="flex min-w-0 flex-col gap-5 lg:col-span-5 lg:pt-16">
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6">
             <div className="flex items-start justify-between gap-3">
               <div>

@@ -19,9 +19,8 @@ import { computeMuscleStimulus } from '../physiology/stimulusTracker';
 import { computeConsistencyAndMilestones } from '../physiology/milestones';
 import { buildDemoLogs, DEMO_PROFILE } from '../storage/demoData';
 import {
-  buildParametricPhysiquePaths,
-  getBaselineParams,
-  projectPhysiqueParams,
+  buildOnboardingBaselineRig,
+  projectUserPhysique,
 } from '../physique/parametricRig';
 import { getAllExercises } from '../exercises/exerciseCatalog';
 import {
@@ -30,6 +29,10 @@ import {
   formatWeight,
   parseWeightToKg,
 } from '../units/units';
+import {
+  formatNumericDraft,
+  parseAndValidateNumericDraft,
+} from '../units/numericValidation';
 import { MUSCLE_KNOWLEDGE } from '../anatomy/muscleKnowledge';
 import anatomyData from '../anatomy/anatomyData.generated.json';
 import type { PhysiqueBaseline, UserProfile } from '../types/domain';
@@ -70,6 +73,24 @@ describe('Core Units (L-004 Canonical SI Integrity)', () => {
     const { feet, inches } = cmToFeetInches(cm);
     const backToCm = feetInchesToCm(feet, inches);
     expect(Math.abs(backToCm - cm)).toBeLessThan(2);
+  });
+
+  it('validates numeric string drafts non-destructively on blur/submit (L-010)', () => {
+    const ageSpec = { kind: 'integer' as const, min: 13, max: 100, required: true, label: 'age', unit: 'years' };
+    expect(parseAndValidateNumericDraft('', ageSpec).valid).toBe(false);
+    expect(parseAndValidateNumericDraft('1', ageSpec).valid).toBe(false);
+    expect(parseAndValidateNumericDraft('18', ageSpec)).toEqual({ valid: true, value: 18, error: null });
+    expect(parseAndValidateNumericDraft('18.5', ageSpec).valid).toBe(false);
+
+    const weightSpec = { kind: 'decimal' as const, min: 30, max: 250, required: true, label: 'weight', unit: 'kg' };
+    expect(parseAndValidateNumericDraft('72.5', weightSpec)).toEqual({ valid: true, value: 72.5, error: null });
+    expect(parseAndValidateNumericDraft('72,5', weightSpec)).toEqual({ valid: true, value: 72.5, error: null });
+    expect(parseAndValidateNumericDraft('25', weightSpec).valid).toBe(false);
+
+    const bfSpec = { kind: 'decimal' as const, min: 5, max: 55, required: false, label: 'body fat', unit: '%' };
+    expect(parseAndValidateNumericDraft('', bfSpec)).toEqual({ valid: true, value: undefined, error: null });
+    expect(formatNumericDraft(72.0, 1)).toBe('72');
+    expect(formatNumericDraft(undefined, 1)).toBe('');
   });
 });
 
@@ -181,8 +202,14 @@ describe('Bundled Free Exercise DB & Anatomy Registry', () => {
     }
   });
 
-  it('remediates all 3 v3 anatomy SVG dataset gaps and expands viewBox margin', () => {
-    expect(anatomyData.canonicalViewBox).toBe('-110 -50 944 1590');
+  it('remediates all 3 v3 anatomy SVG dataset gaps, deduplicates parts, and expands viewBox margin', () => {
+    expect(anatomyData.canonicalViewBox).toBe('-170 -80 1064 1680');
+    for (const sex of ['male', 'female'] as const) {
+      for (const view of ['anterior', 'posterior'] as const) {
+        const ids = anatomyData[sex][view].parts.map((p) => p.id);
+        expect(new Set(ids).size).toBe(ids.length);
+      }
+    }
     const maleBackIds = new Set(anatomyData.male.posterior.parts.map((p) => p.id));
     const femaleBackIds = new Set(anatomyData.female.posterior.parts.map((p) => p.id));
 
@@ -283,7 +310,7 @@ describe('Weekly Physiology Digest, Stimulus Heatmap, PRs & Consistency', () => 
 });
 
 describe('Parametric Physique Rig (L-006 Topology Parity & Biometric Scaling)', () => {
-  it('keeps identical SVG command structure across all 5 baselines, both sexes, and Week 0..24', () => {
+  it('keeps identical 1M+38C SVG command structure across all 5 baselines, both sexes, both views, and Week 0..24', () => {
     const baselines: PhysiqueBaseline[] = [
       'lean_slender',
       'average_untrained',
@@ -293,35 +320,35 @@ describe('Parametric Physique Rig (L-006 Topology Parity & Biometric Scaling)', 
     ];
     for (const sex of ['male', 'female'] as const) {
       for (const baselineKey of baselines) {
-        const base = getBaselineParams(baselineKey, {
-          heightCm: 175,
-          weightKg: 75,
-          bodyFatPercent: 18,
-        });
-        const w0 = buildParametricPhysiquePaths(
-          sex,
-          projectPhysiqueParams(baselineKey, 'fat_loss', 'hybrid', 0, 85, 0, 0, {
-            heightCm: 162,
-            weightKg: 62,
-          }),
-          base,
-        );
-        const w24 = buildParametricPhysiquePaths(
-          sex,
-          projectPhysiqueParams(baselineKey, 'lean_hypertrophy', 'commercial_gym', 24, 95, 0.12, 0.1, {
-            heightCm: 192,
-            weightKg: 94,
-          }),
-          base,
-        );
-        expect(w0.viewBox).toBe('0 0 360 540');
-        expect(w0.silhouettePath.match(/[MCLZ]/g)?.length).toBe(
-          w24.silhouettePath.match(/[MCLZ]/g)?.length,
-        );
-        expect(w0.leftArmPath.match(/[MCLZ]/g)?.length).toBe(
-          w24.leftArmPath.match(/[MCLZ]/g)?.length,
-        );
-        expect(w0.definitionPaths.length).toBe(w24.definitionPaths.length);
+        for (const view of ['anterior', 'posterior'] as const) {
+          const w0 = buildOnboardingBaselineRig(
+            sex,
+            baselineKey,
+            { heightCm: 162, weightKg: 62 },
+            view,
+          ).rig;
+          const w24 = projectUserPhysique(
+            makeProfile({
+              sex,
+              baselinePhysique: baselineKey,
+              heightCm: 192,
+              weightKg: 94,
+              goal: 'lean_hypertrophy',
+              modality: 'commercial_gym',
+            }),
+            [],
+            24,
+            view,
+          ).rig;
+
+          expect(w0.viewBox).toBe('0 0 360 720');
+          expect(w24.viewBox).toBe('0 0 360 720');
+          expect(w0.paths.bodySilhouetteD.match(/[MCLZ]/g)?.length).toBe(40);
+          expect(w24.paths.bodySilhouetteD.match(/[MCLZ]/g)?.length).toBe(40);
+          expect(w24.paths.day1GhostSilhouetteD.match(/[MCLZ]/g)?.length).toBe(40);
+          expect(Object.keys(w0.paths.subsurfaceStrokes)).toHaveLength(9);
+          expect(Object.keys(w24.paths.subsurfaceStrokes)).toHaveLength(9);
+        }
       }
     }
   });

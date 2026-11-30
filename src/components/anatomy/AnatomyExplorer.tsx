@@ -60,6 +60,11 @@ function formatRecency(hours: number | null): string {
   return `${days}d ago (ready to train)`;
 }
 
+function isCoarseTouchEnvironment(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
+
 export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
   sex,
   onSexChange,
@@ -74,8 +79,10 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
   const prefersReducedMotion = useReducedMotion();
   const [hoveredExpanded, setHoveredExpanded] = useState(false);
   const [manualExpanded, setManualExpanded] = useState(false);
+  const [showTouchHint, setShowTouchHint] = useState(false);
   const [focusedMuscle, setFocusedMuscle] = useState<InteractiveMuscleId | null>(null);
   const exitTimerRef = useRef<number | null>(null);
+  const lastPointerTypeRef = useRef<string>('mouse');
 
   const isExpanded = hoveredExpanded || manualExpanded;
 
@@ -88,6 +95,25 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
   const currentModel: AnatomyModelView = useMemo(() => {
     return anatomyData[sex][view] as AnatomyModelView;
   }, [sex, view]);
+
+  // Order Quick Muscle Chip Bar for mobile (<768px): current view's muscles first, then remaining muscles
+  const quickMuscleChips = useMemo(() => {
+    const viewMuscleIds: InteractiveMuscleId[] = [];
+    const seen = new Set<InteractiveMuscleId>();
+    for (const part of currentModel.parts) {
+      if (part.interactive && part.id in MUSCLE_KNOWLEDGE) {
+        const id = part.id as InteractiveMuscleId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          viewMuscleIds.push(id);
+        }
+      }
+    }
+    const remaining = (Object.keys(MUSCLE_KNOWLEDGE) as InteractiveMuscleId[]).filter(
+      (id) => !seen.has(id),
+    );
+    return [...viewMuscleIds, ...remaining];
+  }, [currentModel.parts]);
 
   const activeMuscleId = focusedMuscle ?? selectedMuscle;
   const activeBrief = activeMuscleId ? MUSCLE_KNOWLEDGE[activeMuscleId] : null;
@@ -118,6 +144,38 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
       setHoveredExpanded(false);
       setFocusedMuscle(null);
     }, HOVER_EXIT_HYSTERESIS_MS);
+  };
+
+  const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    lastPointerTypeRef.current = e.pointerType || 'mouse';
+  };
+
+  const isTouchTap = () => lastPointerTypeRef.current !== 'mouse' || isCoarseTouchEnvironment();
+
+  const handleFigureBackgroundClick = () => {
+    if (!isExpanded && isTouchTap()) {
+      setManualExpanded(true);
+      setShowTouchHint(true);
+    }
+  };
+
+  const handleMuscleClick = (id: InteractiveMuscleId, e: React.MouseEvent) => {
+    e.stopPropagation();
+    // Phone Two-Tap Flow (L-003): Tap 1 on assembled figure explodes muscles + reveals hint pill
+    if (!isExpanded && isTouchTap()) {
+      setManualExpanded(true);
+      setShowTouchHint(true);
+      return;
+    }
+    // Tap 2 (or desktop mouse click): open Muscle Detail Drawer / Bottom Sheet
+    onSelectMuscle(id);
+  };
+
+  const setSeparatedMode = (expanded: boolean) => {
+    setManualExpanded(expanded);
+    if (!expanded) {
+      setShowTouchHint(false);
+    }
   };
 
   const getMuscleFill = (id: string, isFocused: boolean, isSynergist: boolean) => {
@@ -173,7 +231,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
           }}
           onFocus={() => setFocusedMuscle(id)}
           onBlur={() => setFocusedMuscle((cur) => (cur === id ? null : cur))}
-          onClick={() => onSelectMuscle(id)}
+          onClick={(e) => handleMuscleClick(id, e)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
@@ -190,7 +248,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
               d={d}
               fill="transparent"
               stroke="transparent"
-              strokeWidth={18}
+              strokeWidth={22}
               strokeLinejoin="round"
             />
           ))}
@@ -234,8 +292,8 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Mode Segmented Toggle: Explore Atlas | Recovery Heatmap */}
+    <div className="flex min-w-0 flex-col gap-4">
+      {/* Atlas Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3">
         <div
           data-tour-id="atlas-mode-toggle"
@@ -282,6 +340,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
               <button
                 key={option}
                 type="button"
+                aria-pressed={sex === option}
                 onClick={() => onSexChange(option)}
                 className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
                   sex === option
@@ -302,6 +361,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
           >
             <button
               type="button"
+              aria-pressed={view === 'anterior'}
               onClick={() => onViewChange('anterior')}
               className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 view === 'anterior'
@@ -313,6 +373,7 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={view === 'posterior'}
               onClick={() => onViewChange('posterior')}
               className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 view === 'posterior'
@@ -325,78 +386,89 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
             </button>
           </div>
 
-          {/* Prominent Touch & Desktop Lock Separate / Assemble Toggle (L-003) */}
-          <button
-            type="button"
-            aria-pressed={manualExpanded}
-            onClick={() => setManualExpanded((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              manualExpanded
-                ? 'border-[var(--accent-rust)] bg-[var(--accent-rust)] text-[var(--on-accent)]'
-                : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--accent-rust)]'
-            }`}
+          {/* Tactile Segmented Control: Assembled | Separated (L-003) */}
+          <div
+            role="group"
+            aria-label="Muscle separation state"
+            className="inline-flex rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5"
           >
-            {manualExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Expand className="h-3.5 w-3.5" />}
-            {manualExpanded ? 'Assemble Muscles' : 'Separate Muscles'}
-          </button>
+            <button
+              type="button"
+              aria-pressed={!manualExpanded}
+              onClick={() => setSeparatedMode(false)}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                !manualExpanded
+                  ? 'bg-[var(--ink-primary)] text-[var(--bg-elevated)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Minimize2 className="h-3 w-3" />
+              Assembled
+            </button>
+            <button
+              type="button"
+              aria-pressed={manualExpanded}
+              onClick={() => setSeparatedMode(true)}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                manualExpanded
+                  ? 'bg-[var(--accent-rust)] text-[var(--on-accent)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Expand className="h-3 w-3" />
+              Separated
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Anatomical Stage */}
       <div
         data-tour-id="atlas-stage"
-        className="relative flex min-h-[540px] flex-col items-center justify-center overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-8 md:min-h-[640px]"
+        className="relative flex min-h-[520px] flex-col items-center justify-between overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 pb-4 pt-11 sm:min-h-[620px] sm:justify-center sm:px-4 sm:py-8"
       >
         {/* Subtle Plate Measurement Corner Marks */}
-        <span className="font-mono-tabular pointer-events-none absolute left-4 top-4 text-[11px] uppercase tracking-widest text-[var(--ink-muted)]">
+        <span className="font-mono-tabular pointer-events-none absolute left-4 top-3.5 text-[11px] uppercase tracking-widest text-[var(--ink-muted)]">
           PLATE {sex === 'male' ? 'I' : 'II'} / {view.toUpperCase()}
         </span>
-        <span className="font-mono-tabular pointer-events-none absolute right-4 top-4 text-[11px] uppercase tracking-widest text-[var(--ink-muted)]">
+        <span className="font-mono-tabular pointer-events-none absolute right-4 top-3.5 text-[11px] uppercase tracking-widest text-[var(--ink-muted)]">
           {isExpanded ? 'EXPLODED STATE' : 'COHESIVE REST'}
         </span>
 
-        {/* Crisp Non-Overlapping Micro-Label / Specimen Callout */}
-        <div className="pointer-events-none absolute bottom-4 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-2 sm:bottom-5 sm:left-5 sm:right-auto">
-          {activeBrief ? (
-            <div className="max-w-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 shadow-sm">
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
-                  {activeBrief.name}
-                </span>
-                <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-rust)]">
-                  {activeBrief.movementPattern}
-                </span>
-                <span className="font-mono-tabular text-xs text-[var(--ink-secondary)]">
-                  {activeStimulus?.weeklySets ?? 0} sets / wk
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                {showHeatmap
-                  ? `${formatRecency(activeStimulus?.hoursSinceLastTrained ?? null)} · Click for anatomy & exercises`
-                  : `${activeBrief.scientificName} · Target ${activeBrief.weeklySetTarget}`}
-              </p>
-            </div>
-          ) : (
-            <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--ink-secondary)]">
-              Hover anywhere on the body from head to toe to separate muscles. Click or Tab + Enter any muscle to inspect.
-            </div>
-          )}
-        </div>
+        {/* Touch Two-Tap Minimal Hint Pill */}
+        {showTouchHint && isExpanded && (
+          <div
+            role="status"
+            className="z-10 mb-1 inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs text-[var(--ink-primary)] shadow-sm sm:absolute sm:top-10"
+          >
+            <span>Tap any muscle to inspect</span>
+            <span aria-hidden="true" className="text-[var(--ink-muted)]">·</span>
+            <button
+              type="button"
+              onClick={() => setSeparatedMode(false)}
+              className="font-semibold text-[var(--accent-rust)] underline underline-offset-2"
+            >
+              Assemble
+            </button>
+          </div>
+        )}
 
         {/* Canonical Multi-Layer SVG with Expanded Margin ViewBox */}
         <svg
           viewBox={anatomyData.canonicalViewBox}
-          className="h-[460px] w-full max-w-[360px] select-none md:h-[560px] md:max-w-[440px]"
+          onPointerDown={handleSvgPointerDown}
+          onClick={handleFigureBackgroundClick}
+          className="h-[430px] w-full max-w-[366px] select-none touch-manipulation md:h-[560px] md:max-w-[460px]"
           role="img"
           aria-label={`Interactive ${sex} ${view} muscle anatomy diagram`}
         >
           {/* Canonical Immobile Full-Body Hover-Intent Zone (covers head-to-toe + exploded radius for all 4 models) */}
           <rect
-            x={75}
-            y={80}
-            width={574}
-            height={1360}
-            rx={140}
+            x={-110}
+            y={10}
+            width={944}
+            height={1500}
+            rx={160}
             fill="transparent"
             onPointerEnter={handleFigurePointerEnter}
             onPointerLeave={handleFigurePointerLeave}
@@ -404,12 +476,12 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
           />
 
           <g transform={currentModel.normalizeTransform}>
-            {/* Layer 0: Silhouette-hugging hover-intent hull for any peripheral arm/hand reach */}
+            {/* Layer 0: Silhouette-hugging hover-intent hull for peripheral arm/hand reach */}
             <path
               d={currentModel.outlinePath}
               fill="transparent"
               stroke="transparent"
-              strokeWidth={185}
+              strokeWidth={240}
               strokeLinejoin="round"
               strokeLinecap="round"
               onPointerEnter={handleFigurePointerEnter}
@@ -456,6 +528,73 @@ export const AnatomyExplorer: React.FC<AnatomyExplorerProps> = ({
             </g>
           </g>
         </svg>
+
+        {/* Crisp Non-Overlapping Micro-Label / Specimen Callout (docked cleanly below SVG on <640px) */}
+        <div className="pointer-events-none z-10 mt-2 w-full sm:absolute sm:bottom-5 sm:left-5 sm:mt-0 sm:w-auto">
+          {activeBrief ? (
+            <div className="max-w-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 shadow-sm">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
+                  {activeBrief.name}
+                </span>
+                <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-rust)]">
+                  {activeBrief.movementPattern}
+                </span>
+                <span className="font-mono-tabular text-xs text-[var(--ink-secondary)]">
+                  {activeStimulus?.weeklySets ?? 0} sets / wk
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                {showHeatmap
+                  ? `${formatRecency(activeStimulus?.hoursSinceLastTrained ?? null)} · Tap to inspect`
+                  : `${activeBrief.scientificName} · Target ${activeBrief.weeklySetTarget}`}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--ink-secondary)]">
+              <span className="hidden md:inline">
+                Hover anywhere on the body from head to toe to separate muscles. Click or Tab + Enter any muscle to inspect.
+              </span>
+              <span className="md:hidden">
+                Tap the figure to separate muscles, then tap any muscle or use the quick chips below.
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile (<768px) Quick Muscle Chip Bar for one-tap thumb access to smaller muscles */}
+      <div className="min-w-0 w-full md:hidden">
+        <div className="mb-1.5 flex items-center justify-between px-0.5">
+          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+            Quick Muscle Jump ({view === 'anterior' ? 'Front' : 'Back'})
+          </span>
+          <span className="text-[11px] text-[var(--ink-muted)]">Swipe horizontally</span>
+        </div>
+        <div
+          role="region"
+          aria-label="Quick muscle selector"
+          className="flex w-full max-w-full gap-2 overflow-x-auto pb-2"
+        >
+          {quickMuscleChips.map((id) => {
+            const brief = MUSCLE_KNOWLEDGE[id];
+            const isSelected = selectedMuscle === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSelectMuscle(id)}
+                className={`min-h-[40px] shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  isSelected
+                    ? 'border-[var(--accent-rust)] bg-[var(--accent-rust)] text-[var(--on-accent)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                {brief.name}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Heatmap / Synergist Legend */}

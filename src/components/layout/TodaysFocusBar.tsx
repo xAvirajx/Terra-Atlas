@@ -1,8 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Play, Scale } from 'lucide-react';
 import { useAtlas } from '../../state/AtlasContext';
 import { formatWeight, parseWeightToKg } from '../../core/units/units';
+import {
+  formatNumericDraft,
+  parseAndValidateNumericDraft,
+  type NumericFieldSpec,
+} from '../../core/units/numericValidation';
+import { NumericField } from '../common/NumericField';
 
 export const TodaysFocusBar: React.FC = () => {
   const { profile, logs, nutritionPlan, trainingJourney, quickLogWeightToday } = useAtlas();
@@ -14,8 +20,26 @@ export const TodaysFocusBar: React.FC = () => {
     todayLog?.weightKg ?? profile.weightKg,
     profile.unitPreference,
   );
-  const [weightInput, setWeightInput] = useState<number>(initialDisplay.value);
+  const [weightDraft, setWeightDraft] = useState<string>(() =>
+    formatNumericDraft(initialDisplay.value, 1),
+  );
+  const [weightError, setWeightError] = useState<string | null>(null);
   const [savedWeight, setSavedWeight] = useState<boolean>(false);
+  const weightInputRef = useRef<HTMLInputElement>(null);
+
+  const weightSpec: NumericFieldSpec = useMemo(
+    () =>
+      profile.unitPreference === 'imperial'
+        ? { kind: 'decimal', min: 66, max: 551, required: true, label: 'weight', unit: 'lb' }
+        : { kind: 'decimal', min: 30, max: 250, required: true, label: 'weight', unit: 'kg' },
+    [profile.unitPreference],
+  );
+
+  // Sync draft when unit preference or stored weight updates externally
+  useEffect(() => {
+    setWeightDraft(formatNumericDraft(initialDisplay.value, 1));
+    setWeightError(null);
+  }, [initialDisplay.value, initialDisplay.unit]);
 
   const scheduledDay = useMemo(() => {
     const workoutSessionsCount = logs.filter((l) => l.exercises.length > 0).length;
@@ -27,8 +51,14 @@ export const TodaysFocusBar: React.FC = () => {
 
   const handleQuickWeight = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (weightInput <= 0) return;
-    const kg = parseWeightToKg(weightInput, profile.unitPreference);
+    const res = parseAndValidateNumericDraft(weightDraft, weightSpec);
+    if (!res.valid || res.value === undefined) {
+      setWeightError(res.error);
+      weightInputRef.current?.focus();
+      return;
+    }
+    setWeightError(null);
+    const kg = parseWeightToKg(res.value, profile.unitPreference);
     await quickLogWeightToday(kg);
     setSavedWeight(true);
     window.setTimeout(() => setSavedWeight(false), 2000);
@@ -91,39 +121,57 @@ export const TodaysFocusBar: React.FC = () => {
 
         {/* 1-Tap Morning Weight Quick Log */}
         <form
+          noValidate
           onSubmit={handleQuickWeight}
-          className="flex items-end gap-2 border-t border-[var(--border-hairline)] pt-3 lg:col-span-3 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0"
+          className="flex flex-col gap-1 border-t border-[var(--border-hairline)] pt-3 lg:col-span-3 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0"
         >
-          <div className="min-w-0 flex-1">
-            <label
-              htmlFor="todays-quick-weight"
-              className="flex items-center gap-1 text-[11px] font-medium text-[var(--ink-secondary)]"
-            >
-              <Scale className="h-3 w-3 text-[var(--accent-wood)]" />
-              Quick weight ({initialDisplay.unit})
-            </label>
-            <input
+          <div className="flex items-end gap-2">
+            <NumericField
+              ref={weightInputRef}
               id="todays-quick-weight"
-              type="number"
-              step={0.1}
-              min={30}
-              max={450}
-              value={weightInput}
-              onChange={(e) => setWeightInput(Number(e.target.value) || 0)}
-              className="font-mono-tabular mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-sm text-[var(--ink-primary)]"
+              kind="decimal"
+              compact
+              required
+              enterKeyHint="done"
+              containerClassName="min-w-0 flex-1"
+              labelClassName="flex items-center gap-1 text-[11px] font-medium text-[var(--ink-secondary)]"
+              inputClassName="mt-1 !bg-[var(--bg-canvas)] !rounded-lg"
+              label={
+                <>
+                  <Scale className="h-3 w-3 text-[var(--accent-wood)]" />
+                  Quick weight ({initialDisplay.unit})
+                </>
+              }
+              value={weightDraft}
+              error={null}
+              onChange={(raw) => {
+                setWeightDraft(raw);
+                if (weightError && parseAndValidateNumericDraft(raw, weightSpec).valid) {
+                  setWeightError(null);
+                }
+              }}
+              onBlur={() => {
+                const res = parseAndValidateNumericDraft(weightDraft, weightSpec);
+                setWeightError(res.valid ? null : res.error);
+              }}
             />
+            <button
+              type="submit"
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors sm:min-h-[34px] ${
+                savedWeight
+                  ? 'bg-[var(--accent-green)] text-[var(--on-accent)]'
+                  : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent-rust)]'
+              }`}
+            >
+              <Check className="h-3.5 w-3.5" />
+              {savedWeight ? 'Saved' : 'Log'}
+            </button>
           </div>
-          <button
-            type="submit"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-              savedWeight
-                ? 'bg-[var(--accent-green)] text-[var(--on-accent)]'
-                : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent-rust)]'
-            }`}
-          >
-            <Check className="h-3.5 w-3.5" />
-            {savedWeight ? 'Saved' : 'Log'}
-          </button>
+          {weightError && (
+            <p role="alert" className="text-xs font-medium text-[var(--accent-rust)]">
+              {weightError}
+            </p>
+          )}
         </form>
       </div>
     </section>

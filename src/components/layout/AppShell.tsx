@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { HelpCircle, Menu, Moon, Settings2, Sun, X } from 'lucide-react';
 import { useAtlas } from '../../state/AtlasContext';
 import { SpotlightTour } from '../onboarding/SpotlightTour';
@@ -18,6 +19,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const navigate = useNavigate();
+  const prefersReducedMotion = useReducedMotion();
+
+  const handleThemeButtonClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    toggleTheme({
+      x: Math.round(rect.left + rect.width / 2),
+      y: Math.round(rect.top + rect.height / 2),
+    });
+  };
 
   return (
     <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -106,11 +116,26 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
             <button
               type="button"
-              onClick={toggleTheme}
+              onClick={handleThemeButtonClick}
               aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-              className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2 text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+              className="relative flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
             >
-              {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={theme}
+                  initial={prefersReducedMotion ? false : { opacity: 0, rotate: -45, scale: 0.7 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, rotate: 45, scale: 0.7 }}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.01 }
+                      : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+                  }
+                  className="inline-flex items-center justify-center"
+                >
+                  {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                </motion.span>
+              </AnimatePresence>
             </button>
 
             <button

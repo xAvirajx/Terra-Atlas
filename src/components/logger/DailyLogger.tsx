@@ -1,13 +1,53 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Award, Check, Download, Play, Plus, Trash2, Upload } from 'lucide-react';
 import { useAtlas } from '../../state/AtlasContext';
 import { filterExercisesForUser, getExerciseById } from '../../core/exercises/exerciseCatalog';
 import { formatWeight, parseWeightToKg } from '../../core/units/units';
+import {
+  formatNumericDraft,
+  parseAndValidateNumericDraft,
+  type NumericFieldSpec,
+} from '../../core/units/numericValidation';
 import { exportAtlasJson, importAtlasJson } from '../../core/storage/db';
 import { computeConsistencyAndMilestones } from '../../core/physiology/milestones';
 import type { DailyLogEntry, LoggedExerciseEntry } from '../../core/types/domain';
 import { MUSCLE_KNOWLEDGE } from '../../core/anatomy/muscleKnowledge';
+import { NumericField } from '../common/NumericField';
+
+const SLEEP_SPEC: NumericFieldSpec = {
+  kind: 'decimal',
+  min: 2,
+  max: 14,
+  required: true,
+  label: 'sleep',
+  unit: 'hours',
+};
+
+const SETS_SPEC: NumericFieldSpec = {
+  kind: 'integer',
+  min: 1,
+  max: 12,
+  required: true,
+  label: 'sets',
+};
+
+const REPS_SPEC: NumericFieldSpec = {
+  kind: 'integer',
+  min: 1,
+  max: 100,
+  required: true,
+  label: 'reps',
+};
+
+const CARDIO_MINS_SPEC: NumericFieldSpec = {
+  kind: 'integer',
+  min: 0,
+  max: 240,
+  required: false,
+  label: 'cardio duration',
+  unit: 'min',
+};
 
 export const DailyLogger: React.FC = () => {
   const {
@@ -27,9 +67,46 @@ export const DailyLogger: React.FC = () => {
     [logs, dateIso],
   );
 
-  const [weightDisplay, setWeightDisplay] = useState<number>(() =>
-    formatWeight(existingForDate?.weightKg ?? profile.weightKg, profile.unitPreference).value,
+  const unitLabel = profile.unitPreference === 'imperial' ? 'lb' : 'kg';
+
+  const weightSpec: NumericFieldSpec = useMemo(
+    () =>
+      profile.unitPreference === 'imperial'
+        ? { kind: 'decimal', min: 66, max: 551, required: false, label: 'morning weight', unit: 'lb' }
+        : { kind: 'decimal', min: 30, max: 250, required: false, label: 'morning weight', unit: 'kg' },
+    [profile.unitPreference],
   );
+
+  const loadSpec: NumericFieldSpec = useMemo(
+    () => ({
+      kind: 'decimal',
+      min: 0,
+      max: profile.unitPreference === 'imperial' ? 1100 : 500,
+      required: true,
+      label: 'load',
+      unit: unitLabel,
+    }),
+    [profile.unitPreference, unitLabel],
+  );
+
+  const [weightDraft, setWeightDraft] = useState<string>(() =>
+    formatNumericDraft(
+      formatWeight(existingForDate?.weightKg ?? profile.weightKg, profile.unitPreference).value,
+      1,
+    ),
+  );
+  const [sleepDraft, setSleepDraft] = useState<string>(() =>
+    formatNumericDraft(existingForDate?.sleepHours ?? 7.5, 1),
+  );
+  const [cardioMinsDraft, setCardioMinsDraft] = useState<string>(() =>
+    existingForDate?.cardio?.durationMinutes
+      ? formatNumericDraft(existingForDate.cardio.durationMinutes, 0)
+      : '',
+  );
+  const [setsDraft, setSetsDraft] = useState<string>('3');
+  const [repsDraft, setRepsDraft] = useState<string>('10');
+  const [loadDraft, setLoadDraft] = useState<string>('20');
+
   const [dietAdherencePct, setDietAdherencePct] = useState<number>(
     existingForDate?.dietAdherencePct ?? 85,
   );
@@ -39,25 +116,31 @@ export const DailyLogger: React.FC = () => {
   const [hunger, setHunger] = useState<number>(existingForDate?.hunger ?? 3);
   const [energy, setEnergy] = useState<number>(existingForDate?.energy ?? 4);
   const [soreness, setSoreness] = useState<number>(existingForDate?.soreness ?? 2);
-  const [sleepHours, setSleepHours] = useState<number>(existingForDate?.sleepHours ?? 7.5);
   const [cardioModality, setCardioModality] = useState<string>(
     existingForDate?.cardio?.modality ?? '',
-  );
-  const [cardioMinutes, setCardioMinutes] = useState<number>(
-    existingForDate?.cardio?.durationMinutes ?? 0,
   );
 
   const [exercises, setExercises] = useState<LoggedExerciseEntry[]>(
     existingForDate?.exercises ?? [],
   );
-
   const [selectedExId, setSelectedExId] = useState<string>('');
-  const [setReps, setSetReps] = useState<number>(10);
-  const [setLoadDisplay, setSetLoadDisplay] = useState<number>(20);
-  const [setCount, setSetCount] = useState<number>(3);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const unitLabel = profile.unitPreference === 'imperial' ? 'lb' : 'kg';
+  const [errors, setErrors] = useState<{
+    weight?: string | null;
+    sleep?: string | null;
+    sets?: string | null;
+    reps?: string | null;
+    load?: string | null;
+    cardioMins?: string | null;
+  }>({});
+
+  const weightRef = useRef<HTMLInputElement>(null);
+  const sleepRef = useRef<HTMLInputElement>(null);
+  const setsRef = useRef<HTMLInputElement>(null);
+  const repsRef = useRef<HTMLInputElement>(null);
+  const loadRef = useRef<HTMLInputElement>(null);
+  const cardioMinsRef = useRef<HTMLInputElement>(null);
 
   const compatibleExercises = useMemo(() => {
     return filterExercisesForUser(null, profile.modality, profile.equipment).slice(0, 120);
@@ -71,32 +154,66 @@ export const DailyLogger: React.FC = () => {
   const handleDateChange = (nextDate: string) => {
     setDateIso(nextDate);
     const match = logs.find((l) => l.dateIso === nextDate);
-    setWeightDisplay(
-      formatWeight(match?.weightKg ?? profile.weightKg, profile.unitPreference).value,
+    setWeightDraft(
+      formatNumericDraft(
+        formatWeight(match?.weightKg ?? profile.weightKg, profile.unitPreference).value,
+        1,
+      ),
     );
     setDietAdherencePct(match?.dietAdherencePct ?? 85);
     setHydrationMet(match?.hydrationMet ?? true);
     setHunger(match?.hunger ?? 3);
     setEnergy(match?.energy ?? 4);
     setSoreness(match?.soreness ?? 2);
-    setSleepHours(match?.sleepHours ?? 7.5);
+    setSleepDraft(formatNumericDraft(match?.sleepHours ?? 7.5, 1));
     setCardioModality(match?.cardio?.modality ?? '');
-    setCardioMinutes(match?.cardio?.durationMinutes ?? 0);
+    setCardioMinsDraft(
+      match?.cardio?.durationMinutes ? formatNumericDraft(match.cardio.durationMinutes, 0) : '',
+    );
     setExercises(match?.exercises ?? []);
+    setErrors({});
   };
 
   const handleAddExercise = () => {
+    const setsRes = parseAndValidateNumericDraft(setsDraft, SETS_SPEC);
+    const repsRes = parseAndValidateNumericDraft(repsDraft, REPS_SPEC);
     const id = selectedExId || compatibleExercises[0]?.id;
     const ex = getExerciseById(id);
     if (!ex) return;
 
+    const loadRes =
+      ex.equipment === 'bodyweight'
+        ? { valid: true, value: 0, error: null }
+        : parseAndValidateNumericDraft(loadDraft, loadSpec);
+
+    const nextErrors = {
+      ...errors,
+      sets: setsRes.valid ? null : setsRes.error,
+      reps: repsRes.valid ? null : repsRes.error,
+      load: loadRes.valid ? null : loadRes.error,
+    };
+    setErrors(nextErrors);
+
+    if (!setsRes.valid || setsRes.value === undefined) {
+      setsRef.current?.focus();
+      return;
+    }
+    if (!repsRes.valid || repsRes.value === undefined) {
+      repsRef.current?.focus();
+      return;
+    }
+    if (!loadRes.valid || loadRes.value === undefined) {
+      loadRef.current?.focus();
+      return;
+    }
+
     const loadKg =
       ex.equipment === 'bodyweight'
         ? 0
-        : Math.round(parseWeightToKg(setLoadDisplay, profile.unitPreference) * 10) / 10;
+        : Math.round(parseWeightToKg(loadRes.value, profile.unitPreference) * 10) / 10;
 
-    const sets = Array.from({ length: Math.max(1, setCount) }, () => ({
-      reps: Math.max(1, setReps),
+    const sets = Array.from({ length: setsRes.value }, () => ({
+      reps: repsRes.value!,
       weightKg: loadKg,
       rpe: 8,
     }));
@@ -132,19 +249,46 @@ export const DailyLogger: React.FC = () => {
 
   const handleSaveLog = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const weightRes = parseAndValidateNumericDraft(weightDraft, weightSpec);
+    const sleepRes = parseAndValidateNumericDraft(sleepDraft, SLEEP_SPEC);
+    const cardioRes = parseAndValidateNumericDraft(cardioMinsDraft, CARDIO_MINS_SPEC);
+
+    setErrors((prev) => ({
+      ...prev,
+      weight: weightRes.valid ? null : weightRes.error,
+      sleep: sleepRes.valid ? null : sleepRes.error,
+      cardioMins: cardioRes.valid ? null : cardioRes.error,
+    }));
+
+    if (!weightRes.valid) {
+      weightRef.current?.focus();
+      return;
+    }
+    if (!sleepRes.valid || sleepRes.value === undefined) {
+      sleepRef.current?.focus();
+      return;
+    }
+    if (!cardioRes.valid) {
+      cardioMinsRef.current?.focus();
+      return;
+    }
+
+    const cardioDuration = cardioRes.value ?? 0;
+
     const entry: DailyLogEntry = {
       id: `log-${dateIso}`,
       dateIso,
       weightKg:
-        weightDisplay > 0
-          ? Math.round(parseWeightToKg(weightDisplay, profile.unitPreference) * 10) / 10
+        weightRes.value !== undefined
+          ? Math.round(parseWeightToKg(weightRes.value, profile.unitPreference) * 10) / 10
           : undefined,
       exercises,
       cardio:
-        cardioMinutes > 0
+        cardioDuration > 0
           ? {
               modality: cardioModality || 'Zone-2 Walk / Run / Cycle',
-              durationMinutes: cardioMinutes,
+              durationMinutes: cardioDuration,
               effortRpe: 7,
             }
           : undefined,
@@ -153,7 +297,7 @@ export const DailyLogger: React.FC = () => {
       hunger,
       energy,
       soreness,
-      sleepHours,
+      sleepHours: sleepRes.value,
     };
     await addOrUpdateDailyLog(entry);
     setSavedNotice('Daily log saved. Anatomy recovery heatmap updated.');
@@ -295,6 +439,7 @@ export const DailyLogger: React.FC = () => {
 
       <div className="grid gap-8 lg:grid-cols-12">
         <form
+          noValidate
           data-tour-id="daily-log-form"
           onSubmit={handleSaveLog}
           className="space-y-6 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 lg:col-span-8"
@@ -309,41 +454,52 @@ export const DailyLogger: React.FC = () => {
                 type="date"
                 value={dateIso}
                 onChange={(e) => handleDateChange(e.target.value)}
-                className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                className="font-mono-tabular mt-1.5 min-h-[48px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-base text-[var(--ink-primary)] sm:min-h-[42px] sm:text-sm"
               />
             </div>
 
-            <div>
-              <label htmlFor="log-weight" className="block text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                Morning weight ({unitLabel})
-              </label>
-              <input
-                id="log-weight"
-                type="number"
-                step={0.1}
-                min={30}
-                max={450}
-                value={weightDisplay}
-                onChange={(e) => setWeightDisplay(Number(e.target.value) || 0)}
-                className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-              />
-            </div>
+            <NumericField
+              ref={weightRef}
+              id="log-weight"
+              label={`Morning weight (${unitLabel})`}
+              kind="decimal"
+              enterKeyHint="next"
+              labelClassName="block text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]"
+              value={weightDraft}
+              error={errors.weight}
+              onChange={(raw) => {
+                setWeightDraft(raw);
+                if (errors.weight && parseAndValidateNumericDraft(raw, weightSpec).valid) {
+                  setErrors((prev) => ({ ...prev, weight: null }));
+                }
+              }}
+              onBlur={() => {
+                const res = parseAndValidateNumericDraft(weightDraft, weightSpec);
+                setErrors((prev) => ({ ...prev, weight: res.valid ? null : res.error }));
+              }}
+            />
 
-            <div>
-              <label htmlFor="log-sleep" className="block text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                Sleep (hours)
-              </label>
-              <input
-                id="log-sleep"
-                type="number"
-                step={0.5}
-                min={2}
-                max={14}
-                value={sleepHours}
-                onChange={(e) => setSleepHours(Number(e.target.value) || 0)}
-                className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-              />
-            </div>
+            <NumericField
+              ref={sleepRef}
+              id="log-sleep"
+              label="Sleep (hours)"
+              kind="decimal"
+              required
+              enterKeyHint="next"
+              labelClassName="block text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]"
+              value={sleepDraft}
+              error={errors.sleep}
+              onChange={(raw) => {
+                setSleepDraft(raw);
+                if (errors.sleep && parseAndValidateNumericDraft(raw, SLEEP_SPEC).valid) {
+                  setErrors((prev) => ({ ...prev, sleep: null }));
+                }
+              }}
+              onBlur={() => {
+                const res = parseAndValidateNumericDraft(sleepDraft, SLEEP_SPEC);
+                setErrors((prev) => ({ ...prev, sleep: res.valid ? null : res.error }));
+              }}
+            />
           </div>
 
           {/* Prefill from Split Day */}
@@ -375,7 +531,7 @@ export const DailyLogger: React.FC = () => {
                 id="log-exercise-select"
                 value={selectedExId || compatibleExercises[0]?.id || ''}
                 onChange={(e) => setSelectedExId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-base text-[var(--ink-primary)] sm:min-h-[38px] sm:text-sm"
               >
                 {compatibleExercises.map((ex) => (
                   <option key={ex.id} value={ex.id}>
@@ -384,54 +540,84 @@ export const DailyLogger: React.FC = () => {
                 ))}
               </select>
             </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="log-sets" className="block text-xs font-medium text-[var(--ink-secondary)]">
-                Sets
-              </label>
-              <input
-                id="log-sets"
-                type="number"
-                min={1}
-                max={12}
-                value={setCount}
-                onChange={(e) => setSetCount(Math.max(1, Number(e.target.value) || 1))}
-                className="font-mono-tabular mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-2 text-sm text-[var(--ink-primary)]"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="log-reps" className="block text-xs font-medium text-[var(--ink-secondary)]">
-                Reps
-              </label>
-              <input
-                id="log-reps"
-                type="number"
-                min={1}
-                max={50}
-                value={setReps}
-                onChange={(e) => setSetReps(Math.max(1, Number(e.target.value) || 1))}
-                className="font-mono-tabular mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-2 text-sm text-[var(--ink-primary)]"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="log-load" className="block text-xs font-medium text-[var(--ink-secondary)]">
-                Load ({unitLabel})
-              </label>
-              <input
-                id="log-load"
-                type="number"
-                min={0}
-                step={2.5}
-                value={setLoadDisplay}
-                onChange={(e) => setSetLoadDisplay(Math.max(0, Number(e.target.value) || 0))}
-                className="font-mono-tabular mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-2 text-sm text-[var(--ink-primary)]"
-              />
-            </div>
+            <NumericField
+              ref={setsRef}
+              id="log-sets"
+              label="Sets"
+              kind="integer"
+              compact
+              required
+              enterKeyHint="next"
+              containerClassName="sm:col-span-2"
+              labelClassName="block text-xs font-medium text-[var(--ink-secondary)]"
+              inputClassName="mt-1 !rounded-lg"
+              value={setsDraft}
+              error={errors.sets}
+              onChange={(raw) => {
+                setSetsDraft(raw);
+                if (errors.sets && parseAndValidateNumericDraft(raw, SETS_SPEC).valid) {
+                  setErrors((prev) => ({ ...prev, sets: null }));
+                }
+              }}
+              onBlur={() => {
+                const res = parseAndValidateNumericDraft(setsDraft, SETS_SPEC);
+                setErrors((prev) => ({ ...prev, sets: res.valid ? null : res.error }));
+              }}
+            />
+            <NumericField
+              ref={repsRef}
+              id="log-reps"
+              label="Reps"
+              kind="integer"
+              compact
+              required
+              enterKeyHint="next"
+              containerClassName="sm:col-span-2"
+              labelClassName="block text-xs font-medium text-[var(--ink-secondary)]"
+              inputClassName="mt-1 !rounded-lg"
+              value={repsDraft}
+              error={errors.reps}
+              onChange={(raw) => {
+                setRepsDraft(raw);
+                if (errors.reps && parseAndValidateNumericDraft(raw, REPS_SPEC).valid) {
+                  setErrors((prev) => ({ ...prev, reps: null }));
+                }
+              }}
+              onBlur={() => {
+                const res = parseAndValidateNumericDraft(repsDraft, REPS_SPEC);
+                setErrors((prev) => ({ ...prev, reps: res.valid ? null : res.error }));
+              }}
+            />
+            <NumericField
+              ref={loadRef}
+              id="log-load"
+              label={`Load (${unitLabel})`}
+              kind="decimal"
+              compact
+              required
+              enterKeyHint="done"
+              containerClassName="sm:col-span-2"
+              labelClassName="block text-xs font-medium text-[var(--ink-secondary)]"
+              inputClassName="mt-1 !rounded-lg"
+              value={loadDraft}
+              error={errors.load}
+              onChange={(raw) => {
+                setLoadDraft(raw);
+                if (errors.load && parseAndValidateNumericDraft(raw, loadSpec).valid) {
+                  setErrors((prev) => ({ ...prev, load: null }));
+                }
+              }}
+              onBlur={() => {
+                const res = parseAndValidateNumericDraft(loadDraft, loadSpec);
+                setErrors((prev) => ({ ...prev, load: res.valid ? null : res.error }));
+              }}
+            />
             <div className="flex items-end sm:col-span-1">
               <button
                 type="button"
                 onClick={handleAddExercise}
                 aria-label="Add exercise to log"
-                className="flex h-[38px] w-full items-center justify-center rounded-lg bg-[var(--accent-rust)] text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
+                className="flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[var(--accent-rust)] text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)] sm:min-h-[38px]"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -477,23 +663,30 @@ export const DailyLogger: React.FC = () => {
                 value={cardioModality}
                 onChange={(e) => setCardioModality(e.target.value)}
                 placeholder="Brisk walk, Zone-2 cycling, run"
-                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                className="mt-1 min-h-[48px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-base text-[var(--ink-primary)] sm:min-h-[42px] sm:text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="log-cardio-mins" className="block text-xs font-medium text-[var(--ink-secondary)]">
-                Cardio duration (minutes)
-              </label>
-              <input
-                id="log-cardio-mins"
-                type="number"
-                min={0}
-                max={240}
-                value={cardioMinutes}
-                onChange={(e) => setCardioMinutes(Math.max(0, Number(e.target.value) || 0))}
-                className="font-mono-tabular mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-              />
-            </div>
+            <NumericField
+              ref={cardioMinsRef}
+              id="log-cardio-mins"
+              label="Cardio duration (minutes)"
+              kind="integer"
+              enterKeyHint="done"
+              labelClassName="block text-xs font-medium text-[var(--ink-secondary)]"
+              inputClassName="!mt-1"
+              value={cardioMinsDraft}
+              error={errors.cardioMins}
+              onChange={(raw) => {
+                setCardioMinsDraft(raw);
+                if (errors.cardioMins && parseAndValidateNumericDraft(raw, CARDIO_MINS_SPEC).valid) {
+                  setErrors((prev) => ({ ...prev, cardioMins: null }));
+                }
+              }}
+              onBlur={() => {
+                const res = parseAndValidateNumericDraft(cardioMinsDraft, CARDIO_MINS_SPEC);
+                setErrors((prev) => ({ ...prev, cardioMins: res.valid ? null : res.error }));
+              }}
+            />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
@@ -579,7 +772,7 @@ export const DailyLogger: React.FC = () => {
 
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-rust)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--accent-rust)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
             >
               <Check className="h-4 w-4" />
               Save Daily Log

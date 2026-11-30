@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { useAtlas } from '../../state/AtlasContext';
@@ -10,11 +10,17 @@ import {
   parseWeightToKg,
 } from '../../core/units/units';
 import {
-  buildParametricPhysiquePaths,
-  getBaselineParams,
-  projectPhysiqueParams,
+  formatNumericDraft,
+  parseAndValidateNumericDraft,
+  type NumericFieldSpec,
+} from '../../core/units/numericValidation';
+import {
+  buildOnboardingBaselineRig,
+  projectUserPhysique,
 } from '../../core/physique/parametricRig';
-import { PhysiqueFigureSvg } from '../physique/PhysiqueFigureSvg';
+import { deriveStartingComposition, mapBaselineToSomatotype } from '../../core/physique/physiologyEngine';
+import { PhysiqueRigSvg } from '../physique/PhysiqueRigSvg';
+import { NumericField } from '../common/NumericField';
 import type {
   CuisineStyle,
   DietaryPattern,
@@ -87,6 +93,53 @@ const EQUIPMENT_CHOICES: Array<{ id: EquipmentItem; label: string }> = [
   { id: 'cardio_machine', label: 'Treadmill / Bike' },
 ];
 
+type Step1FieldKey = 'name' | 'age' | 'weight' | 'heightCm' | 'heightFt' | 'heightIn' | 'bf';
+
+const AGE_SPEC: NumericFieldSpec = {
+  kind: 'integer',
+  min: 13,
+  max: 100,
+  required: true,
+  label: 'age',
+  unit: 'years',
+};
+
+const HEIGHT_CM_SPEC: NumericFieldSpec = {
+  kind: 'decimal',
+  min: 120,
+  max: 230,
+  required: true,
+  label: 'height',
+  unit: 'cm',
+};
+
+const HEIGHT_FT_SPEC: NumericFieldSpec = {
+  kind: 'integer',
+  min: 4,
+  max: 7,
+  required: true,
+  label: 'feet',
+  unit: 'ft',
+};
+
+const HEIGHT_IN_SPEC: NumericFieldSpec = {
+  kind: 'integer',
+  min: 0,
+  max: 11,
+  required: true,
+  label: 'inches',
+  unit: 'in',
+};
+
+const BODY_FAT_SPEC: NumericFieldSpec = {
+  kind: 'decimal',
+  min: 5,
+  max: 55,
+  required: false,
+  label: 'body fat',
+  unit: '%',
+};
+
 export const OnboardingWizard: React.FC = () => {
   const { profile, appMode, updateProfile, enterDemoMode } = useAtlas();
   const navigate = useNavigate();
@@ -96,11 +149,45 @@ export const OnboardingWizard: React.FC = () => {
     name: appMode === 'demo' ? 'Athlete' : profile.name,
   }));
 
+  // Raw string drafts for zero mid-keystroke clamping (L-010)
+  const [ageDraft, setAgeDraft] = useState<string>(() => formatNumericDraft(profile.age, 0));
+  const [weightDraft, setWeightDraft] = useState<string>(() =>
+    formatNumericDraft(formatWeight(profile.weightKg, profile.unitPreference).value, 1),
+  );
+  const [heightCmDraft, setHeightCmDraft] = useState<string>(() =>
+    formatNumericDraft(Math.round(profile.heightCm), 0),
+  );
+  const [heightFtDraft, setHeightFtDraft] = useState<string>(() =>
+    formatNumericDraft(cmToFeetInches(profile.heightCm).feet, 0),
+  );
+  const [heightInDraft, setHeightInDraft] = useState<string>(() =>
+    formatNumericDraft(cmToFeetInches(profile.heightCm).inches, 0),
+  );
+  const [bfDraft, setBfDraft] = useState<string>(() =>
+    formatNumericDraft(profile.bodyFatPercent, 1),
+  );
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<Step1FieldKey, string | null>>>({});
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const ageRef = useRef<HTMLInputElement>(null);
+  const weightRef = useRef<HTMLInputElement>(null);
+  const heightCmRef = useRef<HTMLInputElement>(null);
+  const heightFtRef = useRef<HTMLInputElement>(null);
+  const heightInRef = useRef<HTMLInputElement>(null);
+  const bfRef = useRef<HTMLInputElement>(null);
+
+  const weightSpec: NumericFieldSpec = useMemo(
+    () =>
+      draft.unitPreference === 'imperial'
+        ? { kind: 'decimal', min: 66, max: 551, required: true, label: 'weight', unit: 'lb' }
+        : { kind: 'decimal', min: 30, max: 250, required: true, label: 'weight', unit: 'kg' },
+    [draft.unitPreference],
+  );
+
   const totalSteps = 5;
   const progressPct = (step / totalSteps) * 100;
 
   const weightDisplay = formatWeight(draft.weightKg, draft.unitPreference);
-  const { feet, inches } = cmToFeetInches(draft.heightCm);
 
   const biometrics = useMemo(
     () => ({
@@ -112,37 +199,161 @@ export const OnboardingWizard: React.FC = () => {
   );
 
   // Real-time anatomical figure preview updating on biometrics, baseline & goal
-  const livePreviewBaseParams = useMemo(
-    () => getBaselineParams(draft.baselinePhysique, biometrics),
-    [draft.baselinePhysique, biometrics],
-  );
-  const livePreviewActiveParams = useMemo(
+  const livePreviewComposition = useMemo(
     () =>
-      step >= 3
-        ? projectPhysiqueParams(
-            draft.baselinePhysique,
-            draft.goal,
-            draft.modality,
-            12,
-            85,
-            0,
-            0,
-            biometrics,
-          )
-        : livePreviewBaseParams,
-    [step, draft.baselinePhysique, draft.goal, draft.modality, biometrics, livePreviewBaseParams],
-  );
-  const livePreviewBaseRig = useMemo(
-    () => buildParametricPhysiquePaths(draft.sex, livePreviewBaseParams, livePreviewBaseParams),
-    [draft.sex, livePreviewBaseParams],
+      deriveStartingComposition(
+        draft.sex,
+        mapBaselineToSomatotype(draft.baselinePhysique),
+        draft.heightCm,
+        draft.weightKg,
+        draft.bodyFatPercent,
+      ),
+    [draft.sex, draft.baselinePhysique, draft.heightCm, draft.weightKg, draft.bodyFatPercent],
   );
   const livePreviewRig = useMemo(
-    () => buildParametricPhysiquePaths(draft.sex, livePreviewActiveParams, livePreviewBaseParams),
-    [draft.sex, livePreviewActiveParams, livePreviewBaseParams],
+    () =>
+      step >= 3
+        ? projectUserPhysique(draft, [], 12, 'anterior').rig
+        : buildOnboardingBaselineRig(draft.sex, draft.baselinePhysique, biometrics, 'anterior').rig,
+    [step, draft, biometrics],
   );
 
   const handleUnitSwitch = (unit: 'metric' | 'imperial') => {
+    if (unit === draft.unitPreference) return;
     setDraft((prev) => ({ ...prev, unitPreference: unit }));
+    setWeightDraft(formatNumericDraft(formatWeight(draft.weightKg, unit).value, 1));
+    setHeightCmDraft(formatNumericDraft(Math.round(draft.heightCm), 0));
+    const { feet, inches } = cmToFeetInches(draft.heightCm);
+    setHeightFtDraft(formatNumericDraft(feet, 0));
+    setHeightInDraft(formatNumericDraft(inches, 0));
+    setFieldErrors((prev) => ({
+      ...prev,
+      weight: null,
+      heightCm: null,
+      heightFt: null,
+      heightIn: null,
+    }));
+  };
+
+  const validateAndSyncField = (key: Step1FieldKey, showErrorOnFail: boolean): boolean => {
+    if (key === 'name') {
+      const ok = draft.name.trim().length > 0;
+      if (showErrorOnFail || ok) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          name: ok ? null : 'Enter a first name or label.',
+        }));
+      }
+      return ok;
+    }
+    if (key === 'age') {
+      const res = parseAndValidateNumericDraft(ageDraft, AGE_SPEC);
+      if (res.valid && res.value !== undefined) {
+        setDraft((prev) => ({ ...prev, age: res.value! }));
+        setFieldErrors((prev) => ({ ...prev, age: null }));
+      } else if (showErrorOnFail) {
+        setFieldErrors((prev) => ({ ...prev, age: res.error }));
+      }
+      return res.valid;
+    }
+    if (key === 'weight') {
+      const res = parseAndValidateNumericDraft(weightDraft, weightSpec);
+      if (res.valid && res.value !== undefined) {
+        setDraft((prev) => ({
+          ...prev,
+          weightKg: parseWeightToKg(res.value!, prev.unitPreference),
+        }));
+        setFieldErrors((prev) => ({ ...prev, weight: null }));
+      } else if (showErrorOnFail) {
+        setFieldErrors((prev) => ({ ...prev, weight: res.error }));
+      }
+      return res.valid;
+    }
+    if (key === 'heightCm') {
+      const res = parseAndValidateNumericDraft(heightCmDraft, HEIGHT_CM_SPEC);
+      if (res.valid && res.value !== undefined) {
+        setDraft((prev) => ({ ...prev, heightCm: res.value! }));
+        setFieldErrors((prev) => ({ ...prev, heightCm: null }));
+      } else if (showErrorOnFail) {
+        setFieldErrors((prev) => ({ ...prev, heightCm: res.error }));
+      }
+      return res.valid;
+    }
+    if (key === 'heightFt' || key === 'heightIn') {
+      const ftRes = parseAndValidateNumericDraft(heightFtDraft, HEIGHT_FT_SPEC);
+      const inRes = parseAndValidateNumericDraft(heightInDraft, HEIGHT_IN_SPEC);
+      if (ftRes.valid && inRes.valid && ftRes.value !== undefined && inRes.value !== undefined) {
+        const cm = feetInchesToCm(ftRes.value, inRes.value);
+        if (cm < 120 || cm > 230) {
+          if (showErrorOnFail) {
+            setFieldErrors((prev) => ({
+              ...prev,
+              heightFt: 'Total height must fall between 4 ft 0 in and 7 ft 6 in.',
+              heightIn: null,
+            }));
+          }
+          return false;
+        }
+        setDraft((prev) => ({ ...prev, heightCm: cm }));
+        setFieldErrors((prev) => ({ ...prev, heightFt: null, heightIn: null }));
+        return true;
+      }
+      if (showErrorOnFail) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          heightFt: ftRes.valid ? null : ftRes.error,
+          heightIn: inRes.valid ? null : inRes.error,
+        }));
+      }
+      return key === 'heightFt' ? ftRes.valid : inRes.valid;
+    }
+    if (key === 'bf') {
+      const res = parseAndValidateNumericDraft(bfDraft, BODY_FAT_SPEC);
+      if (res.valid) {
+        setDraft((prev) => ({ ...prev, bodyFatPercent: res.value }));
+        setFieldErrors((prev) => ({ ...prev, bf: null }));
+      } else if (showErrorOnFail) {
+        setFieldErrors((prev) => ({ ...prev, bf: res.error }));
+      }
+      return res.valid;
+    }
+    return true;
+  };
+
+  const validateStep1All = (): boolean => {
+    const checks: Array<{ key: Step1FieldKey; ref: React.RefObject<HTMLInputElement | null> }> = [
+      { key: 'name', ref: nameRef },
+      { key: 'age', ref: ageRef },
+      { key: 'weight', ref: weightRef },
+      ...(draft.unitPreference === 'metric'
+        ? [{ key: 'heightCm' as const, ref: heightCmRef }]
+        : [
+            { key: 'heightFt' as const, ref: heightFtRef },
+            { key: 'heightIn' as const, ref: heightInRef },
+          ]),
+      { key: 'bf', ref: bfRef },
+    ];
+
+    let firstInvalidRef: React.RefObject<HTMLInputElement | null> | null = null;
+    for (const item of checks) {
+      const valid = validateAndSyncField(item.key, true);
+      if (!valid && !firstInvalidRef) {
+        firstInvalidRef = item.ref;
+      }
+    }
+
+    if (firstInvalidRef?.current) {
+      firstInvalidRef.current.focus();
+      return false;
+    }
+    return true;
+  };
+
+  const handleContinue = () => {
+    if (step === 1 && !validateStep1All()) {
+      return;
+    }
+    setStep((s) => Math.min(totalSteps, s + 1));
   };
 
   const toggleEquipment = (item: EquipmentItem) => {
@@ -158,6 +369,10 @@ export const OnboardingWizard: React.FC = () => {
 
   const handleFinish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validateStep1All()) {
+      setStep(1);
+      return;
+    }
     await updateProfile(draft, true, true);
     navigate('/');
   };
@@ -197,8 +412,9 @@ export const OnboardingWizard: React.FC = () => {
 
       <div className={`grid gap-6 ${showLivePreviewRail ? 'lg:grid-cols-12' : ''}`}>
         <form
+          noValidate
           onSubmit={handleFinish}
-          className={`rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 md:p-8 ${
+          className={`min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 md:p-8 ${
             showLivePreviewRail ? 'lg:col-span-8' : ''
           }`}
         >
@@ -241,30 +457,53 @@ export const OnboardingWizard: React.FC = () => {
                     First name or label
                   </label>
                   <input
+                    ref={nameRef}
                     id="ob-name"
+                    name="name"
                     type="text"
                     required
+                    enterKeyHint="next"
+                    aria-invalid={fieldErrors.name ? 'true' : 'false'}
+                    aria-describedby={fieldErrors.name ? 'ob-name-error' : undefined}
                     value={draft.name}
-                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setDraft({ ...draft, name: nextName });
+                      if (fieldErrors.name && nextName.trim().length > 0) {
+                        setFieldErrors((prev) => ({ ...prev, name: null }));
+                      }
+                    }}
+                    onBlur={() => validateAndSyncField('name', true)}
+                    className={`mt-1.5 min-h-[48px] w-full rounded-lg border bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--ink-primary)] sm:min-h-[42px] sm:text-sm ${
+                      fieldErrors.name ? 'border-[var(--accent-rust)]' : 'border-[var(--border-hairline)]'
+                    }`}
                   />
+                  {fieldErrors.name && (
+                    <p id="ob-name-error" role="alert" className="mt-1 text-xs font-medium text-[var(--accent-rust)]">
+                      {fieldErrors.name}
+                    </p>
+                  )}
                 </div>
 
-                <div>
-                  <label htmlFor="ob-age" className="block text-sm font-medium text-[var(--ink-primary)]">
-                    Age (years)
-                  </label>
-                  <input
-                    id="ob-age"
-                    type="number"
-                    min={16}
-                    max={90}
-                    required
-                    value={draft.age}
-                    onChange={(e) => setDraft({ ...draft, age: Math.max(16, Number(e.target.value) || 16) })}
-                    className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
-                  />
-                </div>
+                <NumericField
+                  ref={ageRef}
+                  id="ob-age"
+                  label="Age (years)"
+                  kind="integer"
+                  required
+                  enterKeyHint="next"
+                  value={ageDraft}
+                  error={fieldErrors.age}
+                  onChange={(raw) => {
+                    setAgeDraft(raw);
+                    const res = parseAndValidateNumericDraft(raw, AGE_SPEC);
+                    if (res.valid && res.value !== undefined) {
+                      setDraft((prev) => ({ ...prev, age: res.value! }));
+                      if (fieldErrors.age) setFieldErrors((prev) => ({ ...prev, age: null }));
+                    }
+                  }}
+                  onBlur={() => validateAndSyncField('age', true)}
+                />
 
                 <div>
                   <span className="block text-sm font-medium text-[var(--ink-primary)]">
@@ -276,7 +515,7 @@ export const OnboardingWizard: React.FC = () => {
                         key={sex}
                         type="button"
                         onClick={() => setDraft({ ...draft, sex })}
-                        className={`rounded-lg border px-3 py-2.5 text-sm font-semibold capitalize transition-colors ${
+                        className={`min-h-[48px] rounded-lg border px-3 py-2.5 text-sm font-semibold capitalize transition-colors sm:min-h-[42px] ${
                           draft.sex === sex
                             ? 'border-[var(--accent-rust)] bg-[var(--accent-rust)] text-[var(--on-accent)]'
                             : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]'
@@ -288,74 +527,97 @@ export const OnboardingWizard: React.FC = () => {
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor="ob-weight" className="block text-sm font-medium text-[var(--ink-primary)]">
-                    Current weight ({weightDisplay.unit})
-                  </label>
-                  <input
-                    id="ob-weight"
-                    type="number"
-                    min={30}
-                    max={450}
-                    step={0.1}
-                    required
-                    value={weightDisplay.value}
-                    onChange={(e) => {
-                      const raw = Number(e.target.value);
-                      if (raw > 0) {
-                        setDraft({ ...draft, weightKg: parseWeightToKg(raw, draft.unitPreference) });
-                      }
-                    }}
-                    className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
-                  />
-                </div>
+                <NumericField
+                  ref={weightRef}
+                  id="ob-weight"
+                  label={`Current weight (${weightDisplay.unit})`}
+                  kind="decimal"
+                  required
+                  enterKeyHint="next"
+                  value={weightDraft}
+                  error={fieldErrors.weight}
+                  onChange={(raw) => {
+                    setWeightDraft(raw);
+                    const res = parseAndValidateNumericDraft(raw, weightSpec);
+                    if (res.valid && res.value !== undefined) {
+                      setDraft((prev) => ({
+                        ...prev,
+                        weightKg: parseWeightToKg(res.value!, prev.unitPreference),
+                      }));
+                      if (fieldErrors.weight) setFieldErrors((prev) => ({ ...prev, weight: null }));
+                    }
+                  }}
+                  onBlur={() => validateAndSyncField('weight', true)}
+                />
 
                 {draft.unitPreference === 'metric' ? (
-                  <div>
-                    <label htmlFor="ob-height-cm" className="block text-sm font-medium text-[var(--ink-primary)]">
-                      Height (cm)
-                    </label>
-                    <input
-                      id="ob-height-cm"
-                      type="number"
-                      min={120}
-                      max={230}
-                      required
-                      value={Math.round(draft.heightCm)}
-                      onChange={(e) => setDraft({ ...draft, heightCm: Math.max(120, Number(e.target.value) || 120) })}
-                      className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
-                    />
-                  </div>
+                  <NumericField
+                    ref={heightCmRef}
+                    id="ob-height-cm"
+                    label="Height (cm)"
+                    kind="decimal"
+                    required
+                    enterKeyHint="next"
+                    value={heightCmDraft}
+                    error={fieldErrors.heightCm}
+                    onChange={(raw) => {
+                      setHeightCmDraft(raw);
+                      const res = parseAndValidateNumericDraft(raw, HEIGHT_CM_SPEC);
+                      if (res.valid && res.value !== undefined) {
+                        setDraft((prev) => ({ ...prev, heightCm: res.value! }));
+                        if (fieldErrors.heightCm) setFieldErrors((prev) => ({ ...prev, heightCm: null }));
+                      }
+                    }}
+                    onBlur={() => validateAndSyncField('heightCm', true)}
+                  />
                 ) : (
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="ob-height-ft" className="block text-sm font-medium text-[var(--ink-primary)]">
-                        Height (ft)
-                      </label>
-                      <input
-                        id="ob-height-ft"
-                        type="number"
-                        min={4}
-                        max={7}
-                        value={feet}
-                        onChange={(e) => setDraft({ ...draft, heightCm: feetInchesToCm(Number(e.target.value), inches) })}
-                        className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="ob-height-in" className="block text-sm font-medium text-[var(--ink-primary)]">
-                        Height (in)
-                      </label>
-                      <input
-                        id="ob-height-in"
-                        type="number"
-                        min={0}
-                        max={11}
-                        value={inches}
-                        onChange={(e) => setDraft({ ...draft, heightCm: feetInchesToCm(feet, Number(e.target.value)) })}
-                        className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
-                      />
-                    </div>
+                    <NumericField
+                      ref={heightFtRef}
+                      id="ob-height-ft"
+                      label="Height (ft)"
+                      kind="integer"
+                      required
+                      enterKeyHint="next"
+                      value={heightFtDraft}
+                      error={fieldErrors.heightFt}
+                      onChange={(raw) => {
+                        setHeightFtDraft(raw);
+                        const ftRes = parseAndValidateNumericDraft(raw, HEIGHT_FT_SPEC);
+                        const inRes = parseAndValidateNumericDraft(heightInDraft, HEIGHT_IN_SPEC);
+                        if (ftRes.valid && inRes.valid && ftRes.value !== undefined && inRes.value !== undefined) {
+                          const cm = feetInchesToCm(ftRes.value, inRes.value);
+                          if (cm >= 120 && cm <= 230) {
+                            setDraft((prev) => ({ ...prev, heightCm: cm }));
+                            if (fieldErrors.heightFt) setFieldErrors((prev) => ({ ...prev, heightFt: null }));
+                          }
+                        }
+                      }}
+                      onBlur={() => validateAndSyncField('heightFt', true)}
+                    />
+                    <NumericField
+                      ref={heightInRef}
+                      id="ob-height-in"
+                      label="Height (in)"
+                      kind="integer"
+                      required
+                      enterKeyHint="next"
+                      value={heightInDraft}
+                      error={fieldErrors.heightIn}
+                      onChange={(raw) => {
+                        setHeightInDraft(raw);
+                        const ftRes = parseAndValidateNumericDraft(heightFtDraft, HEIGHT_FT_SPEC);
+                        const inRes = parseAndValidateNumericDraft(raw, HEIGHT_IN_SPEC);
+                        if (ftRes.valid && inRes.valid && ftRes.value !== undefined && inRes.value !== undefined) {
+                          const cm = feetInchesToCm(ftRes.value, inRes.value);
+                          if (cm >= 120 && cm <= 230) {
+                            setDraft((prev) => ({ ...prev, heightCm: cm }));
+                            if (fieldErrors.heightIn) setFieldErrors((prev) => ({ ...prev, heightIn: null }));
+                          }
+                        }
+                      }}
+                      onBlur={() => validateAndSyncField('heightIn', true)}
+                    />
                   </div>
                 )}
 
@@ -367,7 +629,7 @@ export const OnboardingWizard: React.FC = () => {
                     id="ob-activity"
                     value={draft.activityMultiplier}
                     onChange={(e) => setDraft({ ...draft, activityMultiplier: Number(e.target.value) })}
-                    className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
+                    className="mt-1.5 min-h-[48px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--ink-primary)] sm:min-h-[42px] sm:text-sm"
                   >
                     <option value={1.25}>Sedentary desk job (1.25x)</option>
                     <option value={1.45}>Lightly active + 3 sessions/wk (1.45x)</option>
@@ -378,25 +640,25 @@ export const OnboardingWizard: React.FC = () => {
               </div>
 
               <div className="grid gap-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="ob-bf" className="block text-sm font-medium text-[var(--ink-primary)]">
-                    Optional body fat (%)
-                  </label>
-                  <input
-                    id="ob-bf"
-                    type="number"
-                    min={5}
-                    max={55}
-                    value={draft.bodyFatPercent ?? ''}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        bodyFatPercent: e.target.value ? Number(e.target.value) : undefined,
-                      })
+                <NumericField
+                  ref={bfRef}
+                  id="ob-bf"
+                  label="Optional body fat (%)"
+                  kind="decimal"
+                  enterKeyHint="done"
+                  value={bfDraft}
+                  error={fieldErrors.bf}
+                  inputClassName="!bg-[var(--bg-elevated)]"
+                  onChange={(raw) => {
+                    setBfDraft(raw);
+                    const res = parseAndValidateNumericDraft(raw, BODY_FAT_SPEC);
+                    if (res.valid) {
+                      setDraft((prev) => ({ ...prev, bodyFatPercent: res.value }));
+                      if (fieldErrors.bf) setFieldErrors((prev) => ({ ...prev, bf: null }));
                     }
-                    className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-                  />
-                </div>
+                  }}
+                  onBlur={() => validateAndSyncField('bf', true)}
+                />
                 <div className="flex items-end">
                   <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-[var(--ink-primary)]">
                     <input
@@ -425,8 +687,12 @@ export const OnboardingWizard: React.FC = () => {
 
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {BASELINE_OPTIONS.map((opt) => {
-                  const params = getBaselineParams(opt.id);
-                  const rig = buildParametricPhysiquePaths(draft.sex, params, params);
+                  const { rig } = buildOnboardingBaselineRig(
+                    draft.sex,
+                    opt.id,
+                    { heightCm: draft.heightCm },
+                    'anterior',
+                  );
                   const active = draft.baselinePhysique === opt.id;
 
                   return (
@@ -440,9 +706,10 @@ export const OnboardingWizard: React.FC = () => {
                           : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]'
                       }`}
                     >
-                      <PhysiqueFigureSvg
+                      <PhysiqueRigSvg
                         rig={rig}
-                        className="h-44 w-28"
+                        showActiveWashes={false}
+                        className="h-48 w-28"
                         ariaLabel={`${draft.sex} ${opt.label} silhouette`}
                       />
                       <span className="mt-2 w-full font-semibold text-[var(--ink-primary)]">
@@ -600,7 +867,7 @@ export const OnboardingWizard: React.FC = () => {
                     id="ob-cuisine"
                     value={draft.cuisineStyle}
                     onChange={(e) => setDraft({ ...draft, cuisineStyle: e.target.value as CuisineStyle })}
-                    className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
+                    className="mt-1.5 min-h-[48px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--ink-primary)] sm:min-h-[42px] sm:text-sm"
                   >
                     <option value="indian_south_asian">Indian & South Asian</option>
                     <option value="mediterranean">Mediterranean</option>
@@ -616,7 +883,7 @@ export const OnboardingWizard: React.FC = () => {
                     id="ob-diet-pattern"
                     value={draft.dietaryPattern}
                     onChange={(e) => setDraft({ ...draft, dietaryPattern: e.target.value as DietaryPattern })}
-                    className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
+                    className="mt-1.5 min-h-[48px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--ink-primary)] sm:min-h-[42px] sm:text-sm"
                   >
                     <option value="omnivore">Omnivore</option>
                     <option value="vegetarian">Vegetarian</option>
@@ -634,7 +901,7 @@ export const OnboardingWizard: React.FC = () => {
                     id="ob-meals"
                     value={draft.mealsPerDay}
                     onChange={(e) => setDraft({ ...draft, mealsPerDay: Number(e.target.value) })}
-                    className="font-mono-tabular mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
+                    className="font-mono-tabular mt-1.5 min-h-[48px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--ink-primary)] sm:min-h-[42px] sm:text-sm"
                   >
                     <option value={3}>3 meals / day</option>
                     <option value={4}>4 meals / day</option>
@@ -659,7 +926,7 @@ export const OnboardingWizard: React.FC = () => {
                           .filter(Boolean),
                       })
                     }
-                    className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
+                    className="mt-1.5 min-h-[48px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--ink-primary)] sm:min-h-[42px] sm:text-sm"
                   />
                 </div>
               </div>
@@ -672,7 +939,7 @@ export const OnboardingWizard: React.FC = () => {
               type="button"
               disabled={step === 1}
               onClick={() => setStep((s) => Math.max(1, s - 1))}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ink-primary)] disabled:opacity-40"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ink-primary)] disabled:opacity-40"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
@@ -681,8 +948,8 @@ export const OnboardingWizard: React.FC = () => {
             {step < totalSteps ? (
               <button
                 type="button"
-                onClick={() => setStep((s) => Math.min(totalSteps, s + 1))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-rust)] px-5 py-2 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
+                onClick={handleContinue}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-rust)] px-5 py-2 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
               >
                 Continue
                 <ArrowRight className="h-4 w-4" />
@@ -690,7 +957,7 @@ export const OnboardingWizard: React.FC = () => {
             ) : (
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-rust)] px-5 py-2 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-rust)] px-5 py-2 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-rust-hover)]"
               >
                 <Check className="h-4 w-4" />
                 Generate My Plan
@@ -701,22 +968,22 @@ export const OnboardingWizard: React.FC = () => {
 
         {/* Live Parametric Figure Preview Rail (Steps 1 to 3) */}
         {showLivePreviewRail && (
-          <aside className="flex flex-col items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
+          <aside className="flex min-w-0 flex-col items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--physique-stage-bg)] p-5 lg:col-span-4">
             <div className="w-full text-center">
               <span className="font-mono-tabular text-[11px] uppercase tracking-widest text-[var(--ink-muted)]">
                 {step >= 3 ? 'Week 12 Target Preview' : 'Live Day-1 Proportion Preview'}
               </span>
               <p className="font-mono-tabular mt-1 text-xs text-[var(--ink-secondary)]">
                 {draft.sex === 'male' ? 'Male' : 'Female'} · {formatHeight(draft.heightCm, draft.unitPreference)} ·{' '}
-                {weightDisplay.label}
+                {weightDisplay.label} · {livePreviewComposition.startingBfPct.toFixed(1)}% BF
               </p>
             </div>
 
-            <PhysiqueFigureSvg
+            <PhysiqueRigSvg
               rig={livePreviewRig}
-              baselineRig={livePreviewBaseRig}
               showGhostOverlay={step >= 3}
-              className="my-3 h-[320px] w-full max-w-[230px]"
+              showActiveWashes={step >= 3}
+              className="my-3 h-[340px] w-full max-w-[230px]"
               ariaLabel="Live parametric onboarding physique preview"
             />
 

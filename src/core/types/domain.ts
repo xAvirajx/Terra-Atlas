@@ -80,6 +80,8 @@ export type PhysiqueBaseline =
   | 'broad_higher_bf'
   | 'muscular';
 
+export type PhysiqueTrainingAge = 'novice' | 'intermediate' | 'advanced';
+
 export type PhysiqueGoal =
   | 'fat_loss'
   | 'recomposition'
@@ -100,6 +102,7 @@ export interface UserProfile {
   bodyFatMeasured?: boolean; // true = DEXA/skinfold measured, enables Katch-McArdle
   activityMultiplier: number; // 1.2 to 1.9
   baselinePhysique: PhysiqueBaseline;
+  trainingAge?: PhysiqueTrainingAge;
   goal: PhysiqueGoal;
   modality: TrainingModality;
   equipment: EquipmentItem[];
