@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="38" viewBox="0 0 204 38" role="img" aria-label="Report Issues">
+  <title>Report Issues</title>
+  <rect x="1.5" y="1.5" width="201" height="35" rx="8" fill="#2A2621" stroke="#5D544A" stroke-width="1.15" />
+  <circle cx="17" cy="19" r="3.5" fill="#DFA044" />
+  <text x="29" y="23" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11.5" font-weight="700">Report Issues</text>
+  <text x="190" y="22.5" text-anchor="end" fill="#9E9484" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9" font-weight="700">GITHUB</text>
+</svg>

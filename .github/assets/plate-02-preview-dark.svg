@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="52" viewBox="0 0 900 52" role="img" aria-label="PLATE 02 · INTERACTIVE PREVIEW">
+  <title>PLATE 02 · INTERACTIVE PREVIEW</title>
+  <rect x="1.5" y="2" width="897" height="48" rx="10" fill="#211E1A" stroke="#4D453C" stroke-width="1.15" />
+  <rect x="14" y="13" width="4" height="26" rx="2" fill="#E87652" />
+  <g stroke="#E87652" stroke-width="1.1" fill="none" opacity="0.9">
+    <circle cx="34" cy="26" r="3" />
+    <line x1="27" y1="26" x2="41" y2="26" />
+    <line x1="34" y1="19" x2="34" y2="33" />
+  </g>
+  <text x="50" y="30.5" fill="#F2EDE4" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="13.5" font-weight="700" letter-spacing="1.4">PLATE 02 · INTERACTIVE PREVIEW</text>
+  <rect x="646" y="12" width="238" height="28" rx="6" fill="#2A2621" stroke="#3E3831" stroke-width="1" />
+  <text x="765" y="30" text-anchor="middle" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1.1">DESKTOP 1440 · MOBILE 390</text>
+</svg>

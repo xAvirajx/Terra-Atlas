@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="404" viewBox="0 0 1280 404" role="img" aria-label="Terra Atlas Dual-Theme Earthy Design System Swatches and Typography">
+  <title>Terra Atlas — Earthy Mineral Color Tokens &amp; Typography Specimen</title>
+  <rect x="6" y="6" width="1268" height="392" rx="14" fill="#171512" stroke="#4D453C" stroke-width="1.2" />
+  <text x="34" y="32" fill="#9E9484" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1.4">MINERAL TOKEN SPECIMEN · ZERO PURE #000 / #FFF · ZERO PURPLE/CYAN GRADIENTS</text>
+  <text x="1246" y="32" text-anchor="end" fill="#E87652" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1">IMPECCABLE 62-RULE PASS</text>
+
+  <g>
+      <rect x="30" y="46" width="592" height="214" rx="12" fill="#F4F1EA" stroke="#D4CCC0" stroke-width="1.2" />
+      <text x="48" y="74" fill="#1E1B18" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="14.5" font-weight="800">LIGHT · Raw Linen &amp; Terracotta</text>
+      <text x="604" y="74" text-anchor="end" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10" font-weight="700" letter-spacing="0.8">TRAVERTINE DAYTIME</text>
+      <line x1="48" y1="90" x2="604" y2="90" stroke="#D4CCC0" stroke-width="1" />
+      <g>
+        <rect x="48" y="112" width="70" height="72" rx="8" fill="#F4F1EA" stroke="#D4CCC0" stroke-width="1.2" />
+        <text x="48" y="203" fill="#1E1B18" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Canvas</text>
+        <text x="48" y="218" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#F4F1EA</text>
+        <text x="48" y="232" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">Travertine</text>
+      </g><g>
+        <rect x="128" y="112" width="70" height="72" rx="8" fill="#ECE7DC" stroke="#D4CCC0" stroke-width="1.2" />
+        <text x="128" y="203" fill="#1E1B18" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Surface</text>
+        <text x="128" y="218" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#ECE7DC</text>
+        <text x="128" y="232" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">Anatomy Stage</text>
+      </g><g>
+        <rect x="208" y="112" width="70" height="72" rx="8" fill="#FAF8F4" stroke="#D4CCC0" stroke-width="1.2" />
+        <text x="208" y="203" fill="#1E1B18" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Elevated</text>
+        <text x="208" y="218" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#FAF8F4</text>
+        <text x="208" y="232" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">Parchment</text>
+      </g><g>
+        <rect x="288" y="112" width="70" height="72" rx="8" fill="#1E1B18" stroke="#1E1B18" stroke-width="1.2" />
+        <text x="288" y="203" fill="#1E1B18" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Ink</text>
+        <text x="288" y="218" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#1E1B18</text>
+        <text x="288" y="232" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">15.2:1 AAA</text>
+      </g><g>
+        <rect x="368" y="112" width="70" height="72" rx="8" fill="#A83D1D" stroke="#8A3015" stroke-width="1.2" />
+        <text x="368" y="203" fill="#1E1B18" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Terracotta</text>
+        <text x="368" y="218" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#A83D1D</text>
+        <text x="368" y="232" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">5.9:1 AA+</text>
+      </g><g>
+        <rect x="448" y="112" width="70" height="72" rx="8" fill="#355E47" stroke="#355E47" stroke-width="1.2" />
+        <text x="448" y="203" fill="#1E1B18" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Sage</text>
+        <text x="448" y="218" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#355E47</text>
+        <text x="448" y="232" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">6.5:1 AA+</text>
+      </g><g>
+        <rect x="528" y="112" width="70" height="72" rx="8" fill="#8E5A10" stroke="#8E5A10" stroke-width="1.2" />
+        <text x="528" y="203" fill="#1E1B18" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Ochre</text>
+        <text x="528" y="218" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#8E5A10</text>
+        <text x="528" y="232" fill="#524B42" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">5.1:1 AA+</text>
+      </g>
+    </g>
+  <g>
+      <rect x="658" y="46" width="592" height="214" rx="12" fill="#171512" stroke="#3E3831" stroke-width="1.2" />
+      <text x="676" y="74" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="14.5" font-weight="800">DARK · Volcanic Basalt &amp; Ochre</text>
+      <text x="1232" y="74" text-anchor="end" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10" font-weight="700" letter-spacing="0.8">SMOKED WOOD NIGHT</text>
+      <line x1="676" y1="90" x2="1232" y2="90" stroke="#3E3831" stroke-width="1" />
+      <g>
+        <rect x="676" y="112" width="70" height="72" rx="8" fill="#171512" stroke="#3E3831" stroke-width="1.2" />
+        <text x="676" y="203" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Canvas</text>
+        <text x="676" y="218" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#171512</text>
+        <text x="676" y="232" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">Basalt</text>
+      </g><g>
+        <rect x="756" y="112" width="70" height="72" rx="8" fill="#211E1A" stroke="#3E3831" stroke-width="1.2" />
+        <text x="756" y="203" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Surface</text>
+        <text x="756" y="218" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#211E1A</text>
+        <text x="756" y="232" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">Stage</text>
+      </g><g>
+        <rect x="836" y="112" width="70" height="72" rx="8" fill="#2A2621" stroke="#5D544A" stroke-width="1.2" />
+        <text x="836" y="203" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Elevated</text>
+        <text x="836" y="218" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#2A2621</text>
+        <text x="836" y="232" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">Smoked Wood</text>
+      </g><g>
+        <rect x="916" y="112" width="70" height="72" rx="8" fill="#F2EDE4" stroke="#A69C8C" stroke-width="1.2" />
+        <text x="916" y="203" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Ink</text>
+        <text x="916" y="218" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#F2EDE4</text>
+        <text x="916" y="232" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">15.6:1 AAA</text>
+      </g><g>
+        <rect x="996" y="112" width="70" height="72" rx="8" fill="#E87652" stroke="#E87652" stroke-width="1.2" />
+        <text x="996" y="203" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Terracotta</text>
+        <text x="996" y="218" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#E87652</text>
+        <text x="996" y="232" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">6.2:1 AA+</text>
+      </g><g>
+        <rect x="1076" y="112" width="70" height="72" rx="8" fill="#76A888" stroke="#76A888" stroke-width="1.2" />
+        <text x="1076" y="203" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Sage</text>
+        <text x="1076" y="218" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#76A888</text>
+        <text x="1076" y="232" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">6.7:1 AA+</text>
+      </g><g>
+        <rect x="1156" y="112" width="70" height="72" rx="8" fill="#DFA044" stroke="#DFA044" stroke-width="1.2" />
+        <text x="1156" y="203" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="11" font-weight="700">Ochre</text>
+        <text x="1156" y="218" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="9.5" font-weight="600">#DFA044</text>
+        <text x="1156" y="232" fill="#BEB5A6" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="8.5">8.0:1 AAA</text>
+      </g>
+    </g>
+
+  <!-- Typography & Surface Specimen Strip -->
+  <rect x="30" y="278" width="1220" height="102" rx="12" fill="#211E1A" stroke="#3E3831" stroke-width="1.1" />
+  <text x="52" y="304" fill="#E87652" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10" font-weight="700" letter-spacing="1">DISPLAY · BRICOLAGE GROTESQUE</text>
+  <text x="52" y="338" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="24" font-weight="800" letter-spacing="-0.6">Editorial Anatomy Studio</text>
+  <text x="52" y="362" fill="#9E9484" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10">Optical 12..96 · Weights 400-800 · -0.02em tracking</text>
+
+  <line x1="448" y1="292" x2="448" y2="366" stroke="#3E3831" stroke-width="1" />
+  <text x="472" y="304" fill="#76A888" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10" font-weight="700" letter-spacing="1">BODY &amp; UI · DM SANS (L-007)</text>
+  <text x="472" y="335" fill="#F2EDE4" font-family="'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif" font-size="16" font-weight="500">Calm, readable 16px editorial measure (max 72ch).</text>
+  <text x="472" y="362" fill="#9E9484" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10">Line-height 1.55-1.65 · Zero Inter / Plus Jakarta Sans</text>
+
+  <line x1="876" y1="292" x2="876" y2="366" stroke="#3E3831" stroke-width="1" />
+  <text x="900" y="304" fill="#DFA044" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10" font-weight="700" letter-spacing="1">TELEMETRY · IBM PLEX MONO</text>
+  <text x="900" y="336" fill="#F2EDE4" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="18" font-weight="700">2,500 kcal · 74.0 kg · W12</text>
+  <text x="900" y="362" fill="#9E9484" font-family="'Consolas', 'SFMono-Regular', 'Liberation Mono', ui-monospace, monospace" font-size="10">tabular-nums + 2.6% feTurbulence mineral grain</text>
+</svg>
